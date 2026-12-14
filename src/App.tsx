@@ -42,7 +42,7 @@ export default function App() {
         <span className="tag">Yesterday's work, as a crossword.</span>
         <nav>
           <a href="/setters" onClick={(e) => (e.preventDefault(), go("/setters"))}>
-            Setter report card
+            Which AI sets the fairest clues?
           </a>
           <a href="/new" onClick={(e) => (e.preventDefault(), go("/new"))}>
             Start your team
@@ -108,7 +108,7 @@ function Team({ slug, go }: { slug: string; go: (p: string) => void }) {
               Northwind, a sample team
             </a>
             <a role="tab" aria-selected={slug === "netlify-week"} className={slug === "netlify-week" ? "on" : ""} href="/t/netlify-week" onClick={(e) => (e.preventDefault(), go("/t/netlify-week"))}>
-              Netlify's week, from the public changelog
+              Netlify's week (unofficial, from the public changelog)
             </a>
           </div>
         )}
@@ -116,7 +116,8 @@ function Team({ slug, go }: { slug: string; go: (p: string) => void }) {
           <p className="demo-note">
             {slug === "netlify-week"
               ? "Seven of Netlify's changelog entries from 8 to 14 December, paraphrased as one-line team updates (not written by Netlify). Solve it to see what shipped."
-              : "A demo team with sample updates, so you can play straight away. Add your own line below and the next setter will put it in a fresh puzzle."}
+              : "A sample team's updates, set as a crossword by an AI model. Play it, or put your own line in a fresh puzzle."}{" "}
+            <a href="#addline" className="jump">Add your line ↓</a>
           </p>
         ) : (
           <p className="demo-note">
@@ -371,7 +372,7 @@ function AddLine({ state, setting, onAdded, onSet, go }: { state: TeamState; set
   }
   const newLines = state.fresh.filter((l) => !l.is_sample);
   return (
-    <section className="addline" data-testid="addline">
+    <section className="addline" id="addline" data-testid="addline">
       <h2>What did you work on today?</h2>
       <p className="muted">
         {state.team.is_demo
@@ -412,7 +413,7 @@ function AddLine({ state, setting, onAdded, onSet, go }: { state: TeamState; set
           Set a fresh puzzle now
         </button>
         <span className="muted">
-          Next setter: <strong>{state.nextSetter.label}</strong> ({state.nextSetter.provider}). {state.puzzlesLeftToday} fresh{" "}
+          Next AI setter: <strong>{state.nextSetter.label}</strong> ({state.nextSetter.provider}). {state.puzzlesLeftToday} fresh{" "}
           {state.puzzlesLeftToday === 1 ? "puzzle" : "puzzles"} left today for this team.
         </span>
       </div>}
@@ -471,9 +472,9 @@ function Setters() {
   };
   return (
     <main className="page">
-      <h1>Setter report card</h1>
+      <h1>Which AI sets the fairest clues?</h1>
       <p className="muted">
-        Every puzzle is set by one of three models from three providers, all called through Netlify AI Gateway with no API keys in this app. If a setter errors or can't fit five answers, the next one steps in. Each proposed answer is checked automatically before it can go in the grid; these numbers come straight from Netlify Database and count every real puzzle set on this site (our own test puzzles are excluded).
+        The "setter" is the AI model that picks the answers and writes the clues. Three models from three providers take turns, all called through Netlify AI Gateway with no API keys in this app, so no team depends on one provider and you can see which one your team rates highest. If a setter errors or can't fit five answers, the next one steps in. Each proposed answer is checked automatically before it can go in the grid; these numbers come straight from Netlify Database and count every real puzzle set on this site (our own test puzzles are excluded).
       </p>
       {err && <p className="error">{err}</p>}
       {!data && !err && <p className="muted">Loading…</p>}
