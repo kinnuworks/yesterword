@@ -1,0 +1,31 @@
+import { expect, test } from "@playwright/test";
+
+test("first screen is a playable puzzle; solving a word opens the update behind it", async ({ page, request }) => {
+  const state = await (await request.get("/api/teams/demo")).json();
+  await page.goto("/");
+  await expect(page.getByTestId("puzzle")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/via Netlify AI Gateway/)).toBeVisible();
+  const p = state.puzzle;
+  expect(p.words.length).toBeGreaterThanOrEqual(6);
+  const w = p.words.find((x: { dir: string }) => x.dir === "across");
+  await page.getByTestId(`cell-${w.row}-${w.col}`).click();
+  await page.keyboard.type(w.answer.toLowerCase());
+  const line = state.lines.find((l: { id: number }) => l.id === w.lineId);
+  await expect(page.getByTestId("unfold")).toContainText(line.body);
+  await expect(page.getByTestId(`clue-${w.number}-across`)).toHaveClass(/is-solved/);
+});
+
+test("setter report card lists all three providers from the database", async ({ page }) => {
+  await page.goto("/setters");
+  const table = page.getByTestId("report");
+  await expect(table).toBeVisible();
+  for (const name of ["Anthropic", "OpenAI", "Google"]) await expect(table).toContainText(name);
+});
+
+test("API refuses bad input with a clear message", async ({ request }) => {
+  const r = await request.post("/api/teams/demo/lines", { data: { author: "x", body: "short" } });
+  expect(r.status()).toBe(400);
+  expect((await r.json()).error).toMatch(/Say a little more/);
+  const nf = await request.get("/api/teams/does-not-exist-zz");
+  expect(nf.status()).toBe(404);
+});

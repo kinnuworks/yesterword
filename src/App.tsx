@@ -1,0 +1,504 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, type SetterStats, type TeamState } from "./api";
+import { Crossword, type Progress } from "./Crossword";
+
+function useRoute() {
+  const [path, setPath] = useState(location.pathname);
+  useEffect(() => {
+    const on = () => setPath(location.pathname);
+    addEventListener("popstate", on);
+    return () => removeEventListener("popstate", on);
+  }, []);
+  const go = useCallback((p: string) => {
+    history.pushState(null, "", p);
+    setPath(p);
+    scrollTo(0, 0);
+  }, []);
+  return { path, go };
+}
+
+const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+export default function App() {
+  const { path, go } = useRoute();
+  let page;
+  if (path === "/setters") page = <Setters />;
+  else if (path === "/new") page = <NewTeam go={go} />;
+  else if (path.startsWith("/t/")) page = <Team key={path} slug={path.slice(3).split("/")[0]} go={go} />;
+  else page = <Team key="demo" slug="demo" go={go} />;
+  return (
+    <div className="app">
+      <header className="top">
+        <a
+          className="brand"
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
+            go("/");
+          }}
+        >
+          Yesterword
+        </a>
+        <span className="tag">Yesterday's work, as a crossword.</span>
+        <nav>
+          <a href="/setters" onClick={(e) => (e.preventDefault(), go("/setters"))}>
+            Setter report card
+          </a>
+          <a href="/new" onClick={(e) => (e.preventDefault(), go("/new"))}>
+            Start your team
+          </a>
+        </nav>
+      </header>
+      {page}
+      <footer className="foot">
+        Clues are written by AI models through Netlify AI Gateway; teams, updates, puzzles and solves live in Netlify Database.
+      </footer>
+    </div>
+  );
+}
+
+function Team({ slug, go }: { slug: string; go: (p: string) => void }) {
+  const [state, setState] = useState<TeamState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [setting, setSetting] = useState(false);
+  const [mine, setMine] = useState<Set<number>>(new Set());
+
+  const load = useCallback(() => {
+    setMine(new Set(JSON.parse(localStorage.getItem(`mine:${slug}`) ?? "[]") as number[]));
+    api.team(slug).then(setState, (e) => setError(e.message));
+  }, [slug]);
+  useEffect(load, [load]);
+
+  async function freshPuzzle() {
+    setSetting(true);
+    setError(null);
+    try {
+      const myIds = new Set(JSON.parse(localStorage.getItem(`mine:${slug}`) ?? "[]") as number[]);
+      const s = await api.newPuzzle(slug);
+      setState(s);
+      setMine(myIds);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSetting(false);
+    }
+  }
+
+  // set the first puzzle for a team that has lines but no puzzle yet (the demo on first visit)
+  const autoSet = useRef(false);
+  useEffect(() => {
+    if (state && !state.puzzle && state.fresh.length >= 3 && !autoSet.current && !setting) {
+      autoSet.current = true;
+      freshPuzzle();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+
+  if (error && !state) return <main className="page"><p className="error">{error}</p></main>;
+  if (!state) return <main className="page"><p className="muted">Opening the paper…</p></main>;
+
+  const shareUrl = `${location.origin}/t/${state.team.slug}`;
+  return (
+    <main className="page">
+      <section className="masthead">
+        <h1>{state.team.name}</h1>
+        {state.team.is_demo ? (
+          <p className="demo-note">
+            A demo team with sample updates, so you can play straight away. Add your own line below and the next setter will put it in a fresh puzzle.
+          </p>
+        ) : (
+          <p className="demo-note">
+            Share this link with your team: <code>{shareUrl}</code>
+          </p>
+        )}
+      </section>
+
+      {setting && <SetterAtWork label={state.nextSetter.label} provider={state.nextSetter.provider} />}
+
+      {!setting && state.puzzle && (
+        <Puzzle key={state.puzzle.id} state={state} mine={mine} onSolved={load} />
+      )}
+
+      {!setting && !state.puzzle && (
+        <p className="muted">
+          No puzzle yet. The setter needs at least three updates; this team has {state.fresh.length}.
+        </p>
+      )}
+
+      {error && <p className="error">{error}</p>}
+
+      <AddLine
+        state={state}
+        setting={setting}
+        onAdded={(s, id) => {
+          setState(s);
+          const ids = JSON.parse(localStorage.getItem(`mine:${slug}`) ?? "[]") as number[];
+          localStorage.setItem(`mine:${slug}`, JSON.stringify([...ids, id]));
+        }}
+        onSet={freshPuzzle}
+        go={go}
+      />
+      {state.team.is_demo && (
+        <p className="muted center">
+          Want this for your own team?{" "}
+          <a href="/new" onClick={(e) => (e.preventDefault(), go("/new"))}>
+            Start a team
+          </a>{" "}
+          and share the link.
+        </p>
+      )}
+    </main>
+  );
+}
+
+function SetterAtWork({ label, provider }: { label: string; provider: string }) {
+  const steps = [
+    `Sending today's updates to ${label} (${provider}) through Netlify AI Gateway`,
+    "Picking the telling word from each update",
+    "Writing the clues",
+    "Checking every answer against its update",
+    "Fitting the words into a grid",
+  ];
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setI((x) => Math.min(x + 1, steps.length - 1)), 2600);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <section className="setting" data-testid="setting">
+      <h2>{label} is setting your puzzle…</h2>
+      <ol>
+        {steps.map((s, n) => (
+          <li key={s} className={n < i ? "done" : n === i ? "now" : ""}>
+            {s}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Puzzle({ state, mine, onSolved }: { state: TeamState; mine: Set<number>; onSolved: () => void }) {
+  const p = state.puzzle!;
+  const lineById = useMemo(() => new Map(state.lines.map((l) => [l.id, l])), [state.lines]);
+  const [progress, setProgress] = useState<Progress>({ solved: new Set(), revealed: new Set(), complete: false });
+  const startKey = `start:${p.id}`;
+  const [start] = useState(() => {
+    const s = Number(localStorage.getItem(startKey));
+    if (s) return s;
+    const now = Date.now();
+    localStorage.setItem(startKey, String(now));
+    return now;
+  });
+  const doneKey = `done:${p.id}`;
+  const [finishedAt, setFinishedAt] = useState<number | null>(() => Number(localStorage.getItem(doneKey)) || null);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (finishedAt) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [finishedAt]);
+  useEffect(() => {
+    if (progress.complete && !finishedAt) {
+      const t = Date.now();
+      localStorage.setItem(doneKey, String(t));
+      setFinishedAt(t);
+    }
+  }, [progress.complete, finishedAt, doneKey]);
+  const seconds = Math.max(0, Math.round(((finishedAt ?? now) - start) / 1000));
+
+  const unfolded = p.words
+    .map((w, i) => ({ w, i }))
+    .filter(({ i }) => progress.solved.has(i))
+    .map(({ w }) => w);
+  const seenLines = new Set<number>();
+  const mineInPuzzle = p.words.filter((w) => mine.has(w.lineId));
+
+  return (
+    <section className="puzzle" data-testid="puzzle">
+      <div className="byline">
+        <span>
+          Set by <strong>{p.setterLabel}</strong> ({p.provider}) via Netlify AI Gateway · {p.words.length} answers from{" "}
+          {new Set(p.words.map((w) => w.lineId)).size} updates
+        </span>
+        <span className="timer" data-testid="timer">
+          {fmt(seconds)}
+        </span>
+      </div>
+      {mineInPuzzle.length > 0 && (
+        <p className="mine-note">
+          Your update made it in: {mineInPuzzle.map((w) => `${w.number} ${w.dir}`).join(", ")} (highlighted).
+        </p>
+      )}
+      <Crossword
+        rows={p.rows}
+        cols={p.cols}
+        words={p.words}
+        storageKey={`grid:${p.id}`}
+        onProgress={setProgress}
+        highlightLineIds={mine}
+      />
+      <div className="unfold" data-testid="unfold">
+        <h3>
+          What the team did <span className="muted">({progress.solved.size} of {p.words.length} solved)</span>
+        </h3>
+        {unfolded.length === 0 && <p className="muted">Solve a word and the update behind it opens here.</p>}
+        <ul>
+          {unfolded.map((w) => {
+            if (seenLines.has(w.lineId)) return null;
+            seenLines.add(w.lineId);
+            const l = lineById.get(w.lineId);
+            if (!l) return null;
+            return (
+              <li key={w.lineId} className="line">
+                <strong>{l.author}</strong> {l.body}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      {progress.complete && <Finish puzzleId={p.id} seconds={seconds} revealed={progress.revealed.size} solves={state.solves} onSaved={onSolved} />}
+      {!progress.complete && state.solves.length > 0 && <Board solves={state.solves} />}
+    </section>
+  );
+}
+
+function Finish({ puzzleId, seconds, revealed, solves, onSaved }: { puzzleId: number; seconds: number; revealed: number; solves: TeamState["solves"]; onSaved: () => void }) {
+  const savedKey = `saved:${puzzleId}`;
+  const [saved, setSaved] = useState(() => !!localStorage.getItem(savedKey));
+  const [name, setName] = useState(() => localStorage.getItem("name") ?? "");
+  const [stars, setStars] = useState<number | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  async function save() {
+    try {
+      localStorage.setItem("name", name);
+      await api.solve(puzzleId, { name: name || "Someone", seconds, revealed, stars });
+      localStorage.setItem(savedKey, "1");
+      setSaved(true);
+      onSaved();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+  return (
+    <div className="finish" data-testid="finish">
+      <h3>
+        Solved in {fmt(seconds)}
+        {revealed ? ` with ${revealed} revealed` : ""}.
+      </h3>
+      {!saved ? (
+        <div className="finish-form">
+          <input placeholder="Your name" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
+          <span className="stars" aria-label="Rate the setter">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button key={n} type="button" className={stars && n <= stars ? "on" : ""} onClick={() => setStars(n)} aria-label={`${n} stars`}>
+                ★
+              </button>
+            ))}
+          </span>
+          <button type="button" className="primary" onClick={save}>
+            Post my time
+          </button>
+          {err && <p className="error">{err}</p>}
+        </div>
+      ) : (
+        <p className="muted">Your time is on the board.</p>
+      )}
+      <Board solves={solves} />
+    </div>
+  );
+}
+
+function Board({ solves }: { solves: TeamState["solves"] }) {
+  if (!solves.length) return null;
+  return (
+    <div className="board">
+      <h3>Today's board</h3>
+      <ol>
+        {solves.map((s, i) => (
+          <li key={i}>
+            <span>{s.name}</span>
+            <span>
+              {fmt(s.seconds)}
+              {s.revealed ? ` · ${s.revealed} revealed` : ""}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function AddLine({ state, setting, onAdded, onSet, go }: { state: TeamState; setting: boolean; onAdded: (s: TeamState, id: number) => void; onSet: () => void; go: (p: string) => void }) {
+  const [author, setAuthor] = useState(() => localStorage.getItem("name") ?? "");
+  const [body, setBody] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErr(null);
+    try {
+      localStorage.setItem("name", author);
+      if (state.team.is_demo) {
+        const { slug, lineId } = await api.tryWithLine(author, body);
+        localStorage.setItem(`mine:${slug}`, JSON.stringify([lineId]));
+        go(`/t/${slug}`);
+        return;
+      }
+      const s = await api.addLine(state.team.slug, author, body);
+      const mineLine = s.fresh.find((l) => l.author === author.trim() && l.body === body.trim().replace(/\s+/g, " "));
+      onAdded(s, mineLine?.id ?? -1);
+      setBody("");
+    } catch (e2) {
+      setErr((e2 as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const newLines = state.fresh.filter((l) => !l.is_sample);
+  return (
+    <section className="addline" data-testid="addline">
+      <h2>What did you work on today?</h2>
+      <p className="muted">
+        {state.team.is_demo
+          ? "One specific line. You'll get your own copy of this demo team with your line added, and the next setter puts it in a fresh puzzle in about 15 seconds."
+          : "One specific line. The next puzzle turns it into a clue for your team."}
+      </p>
+      <form onSubmit={add}>
+        <input placeholder="Your name" value={author} maxLength={24} onChange={(e) => setAuthor(e.target.value)} required />
+        <input
+          placeholder="e.g. Rewrote the release checklist so deploys need one approval, not three"
+          value={body}
+          maxLength={200}
+          onChange={(e) => setBody(e.target.value)}
+          required
+          data-testid="line-input"
+        />
+        <button type="submit" disabled={busy || setting}>
+          {busy ? "Adding…" : state.team.is_demo ? "Put my line in a puzzle" : "Add my line"}
+        </button>
+      </form>
+      {err && <p className="error">{err}</p>}
+      {newLines.length > 0 && (
+        <div className="fresh">
+          <p>
+            {newLines.length} new {newLines.length === 1 ? "line" : "lines"} since this puzzle was set:
+          </p>
+          <ul>
+            {newLines.slice(0, 6).map((l) => (
+              <li key={l.id}>
+                <strong>{l.author}</strong> {l.body}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {!state.team.is_demo && <div className="setnext">
+        <button type="button" className="primary" onClick={onSet} disabled={setting || state.puzzlesLeftToday === 0} data-testid="set-puzzle">
+          Set a fresh puzzle now
+        </button>
+        <span className="muted">
+          Next setter: <strong>{state.nextSetter.label}</strong> ({state.nextSetter.provider}). {state.puzzlesLeftToday} fresh{" "}
+          {state.puzzlesLeftToday === 1 ? "puzzle" : "puzzles"} left today for this team.
+        </span>
+      </div>}
+    </section>
+  );
+}
+
+function NewTeam({ go }: { go: (p: string) => void }) {
+  const [name, setName] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function create(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const { slug } = await api.createTeam(name);
+      go(`/t/${slug}`);
+    } catch (e2) {
+      setErr((e2 as Error).message);
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="page narrow">
+      <h1>Start your team's Yesterword</h1>
+      <ol className="how">
+        <li>Name your team and share the link. No accounts.</li>
+        <li>Each person adds one line about their day.</li>
+        <li>Once there are three lines, set the puzzle. Solving it is how you catch up on what everyone did.</li>
+      </ol>
+      <form onSubmit={create} className="newteam">
+        <input placeholder="Team name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required />
+        <button className="primary" disabled={busy}>
+          {busy ? "Creating…" : "Create team link"}
+        </button>
+      </form>
+      {err && <p className="error">{err}</p>}
+    </main>
+  );
+}
+
+function Setters() {
+  const [data, setData] = useState<SetterStats[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    api.report().then((d) => setData(d.setters), (e) => setErr(e.message));
+  }, []);
+  const checkNames: Record<string, string> = {
+    one_word_3_to_12_letters: "not one 3–12 letter word",
+    cites_a_real_update: "cited no real update",
+    answer_from_its_update: "answer not in its update",
+    not_a_person_name: "answer was a person's name",
+    answer_not_in_clue: "answer given away in the clue",
+    short_clue: "clue too long",
+    no_duplicates: "duplicate answer",
+  };
+  return (
+    <main className="page">
+      <h1>Setter report card</h1>
+      <p className="muted">
+        Every puzzle is set by one of three models from three providers, all called through Netlify AI Gateway with no API keys in this app. Each proposed answer is checked automatically before it can go in the grid; these numbers come straight from Netlify Database and count every real puzzle set on this site (our own test puzzles are excluded).
+      </p>
+      {err && <p className="error">{err}</p>}
+      {!data && !err && <p className="muted">Loading…</p>}
+      {data && (
+        <table className="report" data-testid="report">
+          <thead>
+            <tr>
+              <th>Setter</th>
+              <th>Puzzles</th>
+              <th>Answers passing every check</th>
+              <th>Median setting time</th>
+              <th>Median solve</th>
+              <th>Team rating</th>
+              <th>Most common miss</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((s) => {
+              const top = Object.entries(s.fails).sort((a, b) => b[1] - a[1])[0];
+              return (
+                <tr key={s.key}>
+                  <td>
+                    <strong>{s.label}</strong>
+                    <div className="muted">{s.provider} · {s.model}</div>
+                  </td>
+                  <td>{s.puzzles}</td>
+                  <td>{s.proposed ? `${Math.round((100 * s.passed) / s.proposed)}% (${s.passed} of ${s.proposed})` : "—"}</td>
+                  <td>{s.medianMs != null ? `${(s.medianMs / 1000).toFixed(1)} s` : "—"}</td>
+                  <td>{s.medianSolveS != null ? fmt(s.medianSolveS) : "—"}</td>
+                  <td>{s.stars != null ? `${s.stars}★ (${s.ratings})` : "—"}</td>
+                  <td>{top ? `${checkNames[top[0]] ?? top[0]} (${top[1]})` : "none yet"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </main>
+  );
+}
