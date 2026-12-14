@@ -29,3 +29,17 @@ test("API refuses bad input with a clear message", async ({ request }) => {
   const nf = await request.get("/api/teams/does-not-exist-zz");
   expect(nf.status()).toBe(404);
 });
+
+test("finishing the puzzle shows the time and the rate-the-setter form", async ({ page, request }) => {
+  const state = await (await request.get("/api/teams/demo")).json();
+  await page.goto("/");
+  await expect(page.getByTestId("puzzle")).toBeVisible({ timeout: 60_000 });
+  for (const w of state.puzzle.words) {
+    await page.getByTestId(`clue-${w.number}-${w.dir}`).click();
+    await page.getByRole("button", { name: "Reveal word" }).click();
+  }
+  const finish = page.getByTestId("finish");
+  await expect(finish).toContainText(/Solved in \d+:\d\d/);
+  await expect(finish.getByRole("button", { name: "Post my time" })).toBeVisible();
+  await expect(page.getByTestId("unfold")).toContainText(`${state.puzzle.words.length} of ${state.puzzle.words.length} solved`);
+});
