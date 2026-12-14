@@ -71,3 +71,6 @@ input { font: inherit; padding: 8px 10px; border: 1px solid #c9c9c2; border-radi
   .addline form { grid-template-columns: 1fr; }
   .top nav { margin-left: 0; }
 }
+.papers { display: flex; gap: 6px; margin: 6px 0 10px; flex-wrap: wrap; }
+.papers a { padding: 6px 12px; border: 1px solid #c9c9c2; border-radius: 999px; text-decoration: none; color: inherit; background: #fff; }
+.papers a.on { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }

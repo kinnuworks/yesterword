@@ -61,10 +61,10 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   team: (slug: string) => call<TeamState>(`/api/teams/${slug}`),
   createTeam: (name: string) => call<{ slug: string }>(`/api/teams`, { method: "POST", body: JSON.stringify({ name }) }),
-  tryWithLine: (author: string, body: string) =>
+  tryWithLine: (from: string, teamName: string, author: string, body: string) =>
     call<{ slug: string; lineId: number }>(`/api/teams`, {
       method: "POST",
-      body: JSON.stringify({ name: `Northwind + ${author}`, fromDemo: true, author, body }),
+      body: JSON.stringify({ name: `${teamName} + ${author}`, fromDemo: from, author, body }),
     }),
   addLine: (slug: string, author: string, body: string) =>
     call<TeamState>(`/api/teams/${slug}/lines`, { method: "POST", body: JSON.stringify({ author, body }) }),

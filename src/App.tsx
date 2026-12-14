@@ -102,9 +102,21 @@ function Team({ slug, go }: { slug: string; go: (p: string) => void }) {
     <main className="page">
       <section className="masthead">
         <h1>{state.team.name}</h1>
+        {state.team.is_demo && (
+          <div className="papers" role="tablist">
+            <a role="tab" aria-selected={slug === "demo"} className={slug === "demo" ? "on" : ""} href="/" onClick={(e) => (e.preventDefault(), go("/"))}>
+              Northwind, a sample team
+            </a>
+            <a role="tab" aria-selected={slug === "netlify-week"} className={slug === "netlify-week" ? "on" : ""} href="/t/netlify-week" onClick={(e) => (e.preventDefault(), go("/t/netlify-week"))}>
+              Netlify's week, from the public changelog
+            </a>
+          </div>
+        )}
         {state.team.is_demo ? (
           <p className="demo-note">
-            A demo team with sample updates, so you can play straight away. Add your own line below and the next setter will put it in a fresh puzzle.
+            {slug === "netlify-week"
+              ? "Seven of Netlify's changelog entries from 8 to 14 December, paraphrased as one-line team updates (not written by Netlify). Solve it to see what shipped."
+              : "A demo team with sample updates, so you can play straight away. Add your own line below and the next setter will put it in a fresh puzzle."}
           </p>
         ) : (
           <p className="demo-note">
@@ -342,7 +354,7 @@ function AddLine({ state, setting, onAdded, onSet, go }: { state: TeamState; set
     try {
       localStorage.setItem("name", author);
       if (state.team.is_demo) {
-        const { slug, lineId } = await api.tryWithLine(author, body);
+        const { slug, lineId } = await api.tryWithLine(state.team.slug, state.team.slug === "netlify-week" ? "Netlify's week" : "Northwind", author, body);
         localStorage.setItem(`mine:${slug}`, JSON.stringify([lineId]));
         go(`/t/${slug}`);
         return;

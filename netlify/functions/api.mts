@@ -7,19 +7,37 @@ const db = () => getDatabase();
 const TEAM_DAILY_CAP = 6; // fresh puzzles per team per day
 const GLOBAL_DAILY_CAP = Number(process.env.GLOBAL_DAILY_CAP ?? 120); // protects the Free plan's AI credits
 
-const DEMO = {
-  slug: "demo",
-  name: "Northwind (demo team)",
-  lines: [
-    ["Priya", "Finally drained the webhook retry queue after Friday's payments outage, 4,000 events replayed."],
-    ["Tom", "Paired with Ana on the onboarding checklist and cut it from eleven steps to six."],
-    ["Ana", "Shipped the dark mode toggle in settings and fixed the Safari flicker on the pricing page."],
-    ["Sam", "Wrote the pricing migration plan and got legal sign-off on the new invoice footer."],
-    ["Leo", "On call: two pager alerts overnight, both from the image resizer running out of memory."],
-    ["Mia", "Interviewed five customers about exports; everyone wants spreadsheets, nobody wants PDFs."],
-    ["Raj", "Moved the search index to the new cluster, latency down by half on the dashboard."],
-  ],
+type Demo = { slug: string; name: string; lines: [string, string][] };
+const DEMOS: Record<string, Demo> = {
+  demo: {
+    slug: "demo",
+    name: "Northwind (demo team)",
+    lines: [
+      ["Priya", "Finally drained the webhook retry queue after Friday's payments outage, 4,000 events replayed."],
+      ["Tom", "Paired with Ana on the onboarding checklist and cut it from eleven steps to six."],
+      ["Ana", "Shipped the dark mode toggle in settings and fixed the Safari flicker on the pricing page."],
+      ["Sam", "Wrote the pricing migration plan and got legal sign-off on the new invoice footer."],
+      ["Leo", "On call: two pager alerts overnight, both from the image resizer running out of memory."],
+      ["Mia", "Interviewed five customers about exports; everyone wants spreadsheets, nobody wants PDFs."],
+      ["Raj", "Moved the search index to the new cluster, latency down by half on the dashboard."],
+    ],
+  },
+  // Paraphrased from Netlify's public changelog, 8-14 December 2026 (netlify.com/changelog). Not written or endorsed by Netlify.
+  "netlify-week": {
+    slug: "netlify-week",
+    name: "Netlify's week (from the public changelog)",
+    lines: [
+      ["CLI", "Shipped netlify curl, a curl wrapper that gets agents and scripts through team protection to reach protected deploys."],
+      ["MCP", "Gave agents read-only observability in the Netlify MCP, so you can ask why your site started returning errors this morning."],
+      ["Agent Runners", "Let you tag other projects with @ in a prompt, so the agent remixes something your team already approved."],
+      ["AI Gateway", "Added DeepSeek V4.1 Flash and GPT-6.3 Astra, both with zero configuration and no API keys to manage."],
+      ["Database", "New Enterprise databases now start at one compute unit to save credits."],
+      ["Server", "Announced the general availability date for Netlify Server: January 7, with free teams paused instead of charged."],
+      ["AI Gateway", "Added Meta's Muse Ember 1.1 and Google's Nano Banana 3 image model."],
+    ],
+  },
 };
+const DEMO = DEMOS.demo;
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -46,14 +64,15 @@ function clean(v: unknown, max: number) {
     .slice(0, max);
 }
 
-async function ensureDemo() {
+async function ensureDemo(slug = "demo") {
   const { sql } = db();
-  const rows = await sql`SELECT id FROM teams WHERE slug = ${DEMO.slug}`;
+  const d = DEMOS[slug];
+  const rows = await sql`SELECT id FROM teams WHERE slug = ${d.slug}`;
   if (rows.length) return rows[0].id as number;
-  const ins = await sql`INSERT INTO teams (slug, name, is_demo) VALUES (${DEMO.slug}, ${DEMO.name}, TRUE) ON CONFLICT (slug) DO NOTHING RETURNING id`;
-  if (!ins.length) return (await sql`SELECT id FROM teams WHERE slug = ${DEMO.slug}`)[0].id as number;
+  const ins = await sql`INSERT INTO teams (slug, name, is_demo) VALUES (${d.slug}, ${d.name}, TRUE) ON CONFLICT (slug) DO NOTHING RETURNING id`;
+  if (!ins.length) return (await sql`SELECT id FROM teams WHERE slug = ${d.slug}`)[0].id as number;
   const id = ins[0].id as number;
-  for (const [author, body] of DEMO.lines) {
+  for (const [author, body] of d.lines) {
     await sql`INSERT INTO lines (team_id, author, body, is_sample) VALUES (${id}, ${author}, ${body}, TRUE)`;
   }
   return id;
@@ -61,7 +80,7 @@ async function ensureDemo() {
 
 async function getTeam(slug: string) {
   const { sql } = db();
-  if (slug === DEMO.slug) await ensureDemo();
+  if (DEMOS[slug]) await ensureDemo(slug);
   const rows = await sql`SELECT id, slug, name, is_demo FROM teams WHERE slug = ${slug}`;
   if (!rows.length) throw new HttpError(404, "No team at this link.");
   return rows[0] as { id: number; slug: string; name: string; is_demo: boolean };
@@ -198,7 +217,8 @@ export default async (req: Request, _ctx: Context) => {
         const text = clean(body.body, 200);
         if (author.length < 1) throw new HttpError(400, "Add your name.");
         if (text.length < 12) throw new HttpError(400, "Say a little more: one specific thing you worked on.");
-        const demoId = await ensureDemo();
+        const from = DEMOS[String(body.fromDemo)] ? String(body.fromDemo) : "demo";
+        const demoId = await ensureDemo(from);
         await sql`INSERT INTO lines (team_id, author, body, is_sample, created_at) SELECT ${team.id}, author, body, TRUE, now() - interval '1 minute' FROM lines WHERE team_id = ${demoId} AND is_sample ORDER BY id LIMIT 7`;
         const [line] = await sql`INSERT INTO lines (team_id, author, body) VALUES (${team.id}, ${author}, ${text}) RETURNING id`;
         return json({ slug, lineId: line.id }, 201);
@@ -246,3 +266,4 @@ export default async (req: Request, _ctx: Context) => {
 };
 
 export const config: Config = { path: ["/api/teams", "/api/teams/*", "/api/puzzles/*", "/api/report"] };
+void DEMO;
