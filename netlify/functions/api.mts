@@ -145,9 +145,12 @@ export async function newPuzzle(slug: string, isTest: boolean) {
         result = r;
         break;
       }
+      await sql`INSERT INTO setter_misses (team_id, setter, reason, is_test) VALUES (${team.id}, ${key}, ${`only ${r.puzzle.words.length} answers fit (${r.passed} of ${r.proposed} passed checks)`}, ${isTest})`;
     } catch (e) {
-      tried.push(`${key}: ${(e as Error).message.slice(0, 120)}`);
+      const reason = (e as Error).message.slice(0, 300);
+      tried.push(`${key}: ${reason}`);
       console.error("setter failed", key, e);
+      await sql`INSERT INTO setter_misses (team_id, setter, reason, is_test) VALUES (${team.id}, ${key}, ${reason}, ${isTest})`;
     }
   }
   if (!result) throw new HttpError(502, "The setters couldn't build a fair puzzle from these updates. Try adding a more specific line. (" + tried.join("; ") + ")");
@@ -156,7 +159,7 @@ export async function newPuzzle(slug: string, isTest: boolean) {
   const lineIds = [...new Set(words.map((w) => w.lineId))];
   await sql`INSERT INTO puzzles (team_id, setter, model, rows, cols, words, line_ids, proposed, passed, checks, latency_ms, is_test)
     VALUES (${team.id}, ${result.setter}, ${result.model}, ${result.puzzle.rows}, ${result.puzzle.cols}, ${JSON.stringify(words)}::jsonb, ${lineIds}, ${result.proposed}, ${result.passed}, ${JSON.stringify(result.checks)}::jsonb, ${result.latencyMs}, ${isTest})`;
-  return teamState(slug);
+  return { ...(await teamState(slug)), tried };
 }
 
 async function report() {
@@ -175,12 +178,14 @@ async function report() {
     SELECT p.setter, f AS check, count(*)::int AS n
     FROM puzzles p, jsonb_array_elements(p.checks) c, jsonb_array_elements_text(c->'failed') f
     WHERE NOT p.is_test GROUP BY p.setter, f`;
+  const misses = await sql`SELECT setter, count(*)::int AS n FROM setter_misses WHERE NOT is_test GROUP BY setter`;
   return ORDER.map((key) => {
     const r = rows.find((x) => x.setter === key);
     return {
       key,
       ...SETTERS[key],
       puzzles: r?.puzzles ?? 0,
+      misses: misses.find((m) => m.setter === key)?.n ?? 0,
       proposed: r?.proposed ?? 0,
       passed: r?.passed ?? 0,
       medianMs: r?.median_ms ?? null,

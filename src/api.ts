@@ -37,6 +37,7 @@ export type TeamState = {
 };
 
 export type SetterStats = {
+  misses: number;
   key: string;
   model: string;
   label: string;

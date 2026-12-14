@@ -51,7 +51,7 @@ export default function App() {
       </header>
       {page}
       <footer className="foot">
-        Clues are written by AI models through Netlify AI Gateway; teams, updates, puzzles and solves live in Netlify Database.
+        Clues are written by AI models through Netlify AI Gateway. Teams, updates, puzzles and solves are stored in Netlify Database. Yesterword keeps the names and lines you type and your solve times; no accounts, cookies or analytics.
       </footer>
     </div>
   );
@@ -473,7 +473,7 @@ function Setters() {
     <main className="page">
       <h1>Setter report card</h1>
       <p className="muted">
-        Every puzzle is set by one of three models from three providers, all called through Netlify AI Gateway with no API keys in this app. Each proposed answer is checked automatically before it can go in the grid; these numbers come straight from Netlify Database and count every real puzzle set on this site (our own test puzzles are excluded).
+        Every puzzle is set by one of three models from three providers, all called through Netlify AI Gateway with no API keys in this app. If a setter errors or can't fit five answers, the next one steps in. Each proposed answer is checked automatically before it can go in the grid; these numbers come straight from Netlify Database and count every real puzzle set on this site (our own test puzzles are excluded).
       </p>
       {err && <p className="error">{err}</p>}
       {!data && !err && <p className="muted">Loading…</p>}
@@ -482,7 +482,8 @@ function Setters() {
           <thead>
             <tr>
               <th>Setter</th>
-              <th>Puzzles</th>
+              <th>Puzzles set</th>
+              <th>Times another setter stepped in</th>
               <th>Answers passing every check</th>
               <th>Median setting time</th>
               <th>Median solve</th>
@@ -500,6 +501,7 @@ function Setters() {
                     <div className="muted">{s.provider} · {s.model}</div>
                   </td>
                   <td>{s.puzzles}</td>
+                  <td>{s.misses}</td>
                   <td>{s.proposed ? `${Math.round((100 * s.passed) / s.proposed)}% (${s.passed} of ${s.proposed})` : "—"}</td>
                   <td>{s.medianMs != null ? `${(s.medianMs / 1000).toFixed(1)} s` : "—"}</td>
                   <td>{s.medianSolveS != null ? fmt(s.medianSolveS) : "—"}</td>

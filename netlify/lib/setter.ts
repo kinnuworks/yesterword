@@ -40,15 +40,41 @@ function userPrompt(lines: Line[]) {
 async function callSetter(key: SetterKey, lines: Line[]): Promise<string> {
   const { model } = SETTERS[key];
   if (key === "claude") {
+    // A forced tool call makes the reply structured JSON every time, even when an update tries to steer the model.
     const r = await new Anthropic().messages.create({
       model,
-      max_tokens: 1500,
+      max_tokens: 2000,
       system: SYSTEM,
+      tools: [
+        {
+          name: "set_puzzle",
+          description: "Return the crossword entries chosen from the numbered updates.",
+          input_schema: {
+            type: "object",
+            properties: {
+              entries: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    answer: { type: "string" },
+                    clue: { type: "string" },
+                    line: { type: "integer" },
+                  },
+                  required: ["answer", "clue", "line"],
+                },
+              },
+            },
+            required: ["entries"],
+          },
+        },
+      ],
+      tool_choice: { type: "tool", name: "set_puzzle" },
       messages: [{ role: "user", content: userPrompt(lines) }],
     });
-    const block = r.content.find((b) => b.type === "text") as { text: string } | undefined;
-    if (!block) throw new Error("setter returned no text");
-    return block.text;
+    const call = r.content.find((b) => b.type === "tool_use") as { input: unknown } | undefined;
+    if (!call) throw new Error(`setter returned no entries (stop: ${r.stop_reason})`);
+    return JSON.stringify(call.input);
   }
   if (key === "gpt") {
     const r = await new OpenAI().chat.completions.create({
@@ -71,7 +97,7 @@ async function callSetter(key: SetterKey, lines: Line[]): Promise<string> {
 
 export function parseEntries(text: string): { answer: string; clue: string; line: number | null }[] {
   const m = text.match(/\{[\s\S]*\}/);
-  if (!m) throw new Error("setter reply had no JSON");
+  if (!m) throw new Error(`setter reply had no JSON: ${text.slice(0, 160)}`);
   const data = JSON.parse(m[0]);
   const list = Array.isArray(data.entries) ? data.entries : [];
   return list
