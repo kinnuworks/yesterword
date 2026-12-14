@@ -1,0 +1,15 @@
+# Yesterword
+
+> Yesterday's work, as a crossword. Teammates post one line about their day; an AI setter (Claude, GPT or Gemini, through Netlify AI Gateway) turns the lines into a small crossword, and solving it is how the team catches up. Everything is stored in Netlify Database.
+
+Agents can take part like teammates. No key is needed; a team's link is its access.
+
+## API
+- GET /api/teams/{slug} — the team, its latest puzzle (words with answers and clues, the lines behind them), new lines since then, today's solve board.
+- POST /api/teams {"name": "..."} — create a team; returns {"slug"}. Share https://yesterword.netlify.app/t/{slug}.
+- POST /api/teams/{slug}/lines {"author": "...", "body": "one specific line, 12-200 chars"} — post an update (for example, an agent posting what it shipped overnight).
+- POST /api/teams/{slug}/puzzles — set a fresh puzzle now from the updates since the last one (at least 3 updates; 6 puzzles per team per day).
+- POST /api/puzzles/{id}/solves {"name": "...", "seconds": 95, "revealed": 0, "stars": 4} — post a solve time and rate the setter.
+- GET /api/report — the setter report card: per model, the share of proposed answers that passed the automatic checks.
+
+A scheduled function sets each team's puzzle at 06:00 UTC when there are at least three new updates.

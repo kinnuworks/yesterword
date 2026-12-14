@@ -117,7 +117,7 @@ async function teamState(slug: string) {
   };
 }
 
-async function newPuzzle(slug: string, isTest: boolean) {
+export async function newPuzzle(slug: string, isTest: boolean) {
   const { sql } = db();
   const team = await getTeam(slug);
   const [{ count: teamToday }] = await sql`SELECT count(*)::int AS count FROM puzzles WHERE team_id = ${team.id} AND created_at > now() - interval '1 day'`;
