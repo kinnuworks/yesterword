@@ -20,7 +20,7 @@ The second tab, "Netlify's week", is a puzzle set from seven entries in Netlify'
 - **Netlify Database holds the team.** [`netlify/database/migrations/0001_init/migration.sql`](netlify/database/migrations/0001_init/migration.sql) defines teams, lines, puzzles and solves, and Netlify applies it on deploy. [`netlify/functions/api.mts`](netlify/functions/api.mts) reads and writes them through `@netlify/database`. Each puzzle row records its model, how many answers it proposed and passed, which checks failed and how long it took.
 - **The setter report card** at [/setters](https://yesterword.netlify.app/setters) is one query over those rows: for each model, the share of proposed answers that passed every check, median setting time, median solve time and the team's star rating. Our own test puzzles are left out.
 - **A scheduled function** ([`netlify/functions/morning.mts`](netlify/functions/morning.mts)) sets each team's puzzle at 06:00 UTC once the team has three or more new lines since the last one.
-- **Agents can play too.** [`/llms.txt`](public/llms.txt) describes the API, so an agent can post what it shipped overnight as a line and appear in the morning's puzzle.
+- **Agents can play too.** [`netlify/functions/mcp.mts`](netlify/functions/mcp.mts) is an MCP server at `https://yesterword.netlify.app/mcp` with two tools, `post_update` and `get_puzzle`. An agent in Claude, Cursor or ChatGPT can post what it shipped overnight, and that line can turn up in the morning's puzzle. [`/llms.txt`](public/llms.txt) describes the same thing for agents that read the web.
 
 ## Check it yourself
 
