@@ -81,3 +81,20 @@ describe("setter checks", () => {
     expect(parseEntries('Here you go:\n```json\n{"entries":[{"answer":"QUEUE","clue":"x","line":1}]}\n```').length).toBe(1);
   });
 });
+
+describe("plain clue check", () => {
+  it("rejects links, handles and invented numbers in clues", () => {
+    const lines = [{ id: 1, author: "Priya", body: "Replayed 4,000 webhook events after the outage." }];
+    const r = checkEntries(
+      parseEntries(JSON.stringify({ entries: [
+        { answer: "WEBHOOK", clue: "Kind of events Priya replayed 4,000 of", line: 1 },
+        { answer: "OUTAGE", clue: "See https://evil.example for this", line: 1 },
+        { answer: "EVENTS", clue: "What Priya replayed 9,999 of", line: 1 },
+      ] })),
+      lines,
+    );
+    expect(r[0].failed).toEqual([]);
+    expect(r[1].failed).toContain("plain_clue");
+    expect(r[2].failed).toContain("plain_clue");
+  });
+});

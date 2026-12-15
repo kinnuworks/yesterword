@@ -1,11 +1,28 @@
 import type { Config, Context } from "@netlify/functions";
+import { createHash, randomBytes } from "node:crypto";
 import { getDatabase } from "@netlify/database";
 import { ORDER, SETTERS, setPuzzle, type Line, type SetterKey } from "../lib/setter";
 
 const db = () => getDatabase();
 
 const TEAM_DAILY_CAP = 6; // fresh puzzles per team per day
-const GLOBAL_DAILY_CAP = Number(process.env.GLOBAL_DAILY_CAP ?? 120); // protects the Free plan's AI credits
+const TEAM_DAILY_ATTEMPTS = 8; // puzzle requests per team per day, failed ones included
+const WHO_DAILY_ATTEMPTS = 10; // puzzle requests per visitor per day
+const WHO_DAILY_TEAMS = 6; // teams created per visitor per day
+const GLOBAL_DAILY_ATTEMPTS = Number(process.env.GLOBAL_DAILY_CAP ?? 100); // protects the Free plan's AI credits
+
+const has = (o: object, k: unknown) => typeof k === "string" && Object.hasOwn(o, k);
+
+// a salted hash of the caller's IP, used only for rate limits
+function whoOf(ctx: Context | undefined) {
+  const ip = ctx?.ip ?? "unknown";
+  return createHash("sha256").update(`yesterword:${process.env.SITE_ID ?? ""}:${ip}`).digest("hex").slice(0, 24);
+}
+// our own test runs send this header; their puzzles are kept out of the visitor report card
+function isTestRequest(req: Request) {
+  const t = process.env.YW_TEST_TOKEN;
+  return !!t && req.headers.get("x-yesterword-test") === t;
+}
 
 type Demo = { slug: string; name: string; lines: [string, string][] };
 const DEMOS: Record<string, Demo> = {
@@ -39,7 +56,7 @@ const DEMOS: Record<string, Demo> = {
 };
 const DEMO = DEMOS.demo;
 
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(public status: number, message: string) {
     super(message);
   }
@@ -58,7 +75,8 @@ async function readBody(req: Request) {
 
 function clean(v: unknown, max: number) {
   return String(v ?? "")
-    .replace(/[\u0000-\u001f]/g, " ")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
@@ -78,9 +96,9 @@ async function ensureDemo(slug = "demo") {
   return id;
 }
 
-async function getTeam(slug: string) {
+export async function getTeam(slug: string) {
   const { sql } = db();
-  if (DEMOS[slug]) await ensureDemo(slug);
+  if (has(DEMOS, slug)) await ensureDemo(slug);
   const rows = await sql`SELECT id, slug, name, is_demo FROM teams WHERE slug = ${slug}`;
   if (!rows.length) throw new HttpError(404, "No team at this link.");
   return rows[0] as { id: number; slug: string; name: string; is_demo: boolean };
@@ -92,7 +110,7 @@ function nextSetter(last: string | undefined): SetterKey {
   return ORDER[(i + 1) % ORDER.length];
 }
 
-async function teamState(slug: string) {
+export async function teamState(slug: string) {
   const { sql } = db();
   const team = await getTeam(slug);
   const [puzzle] = await sql`SELECT id, setter, model, rows, cols, words, line_ids, proposed, passed, latency_ms, created_at FROM puzzles WHERE team_id = ${team.id} ORDER BY created_at DESC LIMIT 1`;
@@ -117,15 +135,19 @@ async function teamState(slug: string) {
   };
 }
 
-export async function newPuzzle(slug: string, isTest: boolean, force?: string | null) {
+type PuzzleOpts = { isTest: boolean; force?: string | null; who: string };
+
+export async function newPuzzle(slug: string, opts: PuzzleOpts) {
   const { sql } = db();
+  const { isTest, force, who } = opts;
   const team = await getTeam(slug);
   const [{ count: teamToday }] = await sql`SELECT count(*)::int AS count FROM puzzles WHERE team_id = ${team.id} AND created_at > now() - interval '1 day'`;
   if (teamToday >= TEAM_DAILY_CAP) throw new HttpError(429, `This team has set ${TEAM_DAILY_CAP} puzzles today. The setter is resting until tomorrow.`);
-  const [{ count: allToday }] = await sql`SELECT count(*)::int AS count FROM puzzles WHERE created_at > now() - interval '1 day'`;
-  if (allToday >= GLOBAL_DAILY_CAP) throw new HttpError(429, "Every setter is booked for today. Solve today's puzzle and come back tomorrow.");
 
   const [last] = await sql`SELECT setter, created_at FROM puzzles WHERE team_id = ${team.id} ORDER BY created_at DESC LIMIT 1`;
+  // a demo team's puzzle is the same for everyone and changes at most once a day
+  if (team.is_demo && last && Date.now() - new Date(last.created_at).getTime() < 20 * 3600 * 1000)
+    throw new HttpError(403, "The demo puzzle is the same for everyone today. Use the form on the demo page to get your own copy with your line in it.");
   let lines = (await sql`SELECT id, author, body FROM lines WHERE team_id = ${team.id} AND created_at > ${last ? last.created_at : new Date(0)} ORDER BY created_at DESC LIMIT 14`) as Line[];
   if (lines.length < 6) {
     const more = (await sql`SELECT id, author, body FROM lines WHERE team_id = ${team.id} ORDER BY created_at DESC LIMIT 14`) as Line[];
@@ -134,8 +156,25 @@ export async function newPuzzle(slug: string, isTest: boolean, force?: string | 
   }
   if (lines.length < 3) throw new HttpError(400, "The setter needs at least three updates. Add a line, or share the team link.");
 
+  // Reserve an attempt before calling any model, then count everything up to and including it,
+  // so failed attempts count and parallel requests can't all pass the check at once.
+  const [attempt] = await sql`INSERT INTO attempts (team_id, who) VALUES (${team.id}, ${who}) RETURNING id`;
+  const [c] = await sql`SELECT count(*)::int AS g,
+      count(*) FILTER (WHERE team_id = ${team.id})::int AS t,
+      count(*) FILTER (WHERE who = ${who})::int AS w
+    FROM attempts WHERE created_at > now() - interval '1 day' AND id <= ${attempt.id}`;
+  const over =
+    c.g > GLOBAL_DAILY_ATTEMPTS ? "Every setter is booked for today. Solve today's puzzle and come back tomorrow."
+    : c.t > TEAM_DAILY_ATTEMPTS ? "This team has asked for enough puzzles today. The setter is resting until tomorrow."
+    : !isTest && who !== "scheduled" && c.w > WHO_DAILY_ATTEMPTS ? "You've asked for a lot of puzzles today. Solve one, and come back tomorrow for more."
+    : null;
+  if (over) {
+    await sql`DELETE FROM attempts WHERE id = ${attempt.id}`;
+    throw new HttpError(429, over);
+  }
+
   // test puzzles may name their setter (?test=1&setter=claude), so each model can be checked directly
-  const first = isTest && force && force in SETTERS ? (force as SetterKey) : nextSetter(last?.setter);
+  const first = isTest && has(SETTERS, force) ? (force as SetterKey) : nextSetter(last?.setter);
   const tried: string[] = [];
   let result = null;
   for (const key of [first, nextSetter(first)]) {
@@ -154,13 +193,28 @@ export async function newPuzzle(slug: string, isTest: boolean, force?: string | 
       await sql`INSERT INTO setter_misses (team_id, setter, reason, is_test) VALUES (${team.id}, ${key}, ${reason}, ${isTest})`;
     }
   }
-  if (!result) throw new HttpError(502, "The setters couldn't build a fair puzzle from these updates. Try adding a more specific line. (" + tried.join("; ") + ")");
+  if (!result) throw new HttpError(502, "The setters couldn't build a fair puzzle from these updates. Try adding a more specific line.");
 
   const words = result.puzzle.words.map((w) => ({ answer: w.answer, clue: w.clue, author: w.author, lineId: Number(w.source), row: w.row, col: w.col, dir: w.dir, number: w.number }));
   const lineIds = [...new Set(words.map((w) => w.lineId))];
   await sql`INSERT INTO puzzles (team_id, setter, model, rows, cols, words, line_ids, proposed, passed, checks, latency_ms, is_test)
     VALUES (${team.id}, ${result.setter}, ${result.model}, ${result.puzzle.rows}, ${result.puzzle.cols}, ${JSON.stringify(words)}::jsonb, ${lineIds}, ${result.proposed}, ${result.passed}, ${JSON.stringify(result.checks)}::jsonb, ${result.latencyMs}, ${isTest})`;
-  return { ...(await teamState(slug)), tried };
+  return { ...(await teamState(slug)), ...(isTest ? { tried } : {}) };
+}
+
+export async function addLine(slug: string, rawAuthor: unknown, rawBody: unknown) {
+  const { sql } = db();
+  const team = await getTeam(slug);
+  const author = clean(rawAuthor, 24);
+  const text = clean(rawBody, 200);
+  if (author.length < 1) throw new HttpError(400, "Add your name.");
+  if (text.length < 12) throw new HttpError(400, "Say a little more: one specific thing you worked on.");
+  // demo teams stay as they are for every visitor; the site's form makes a private copy instead
+  if (team.is_demo) throw new HttpError(403, "Demo teams are read-only. Start your own team, or use the form on the demo page to get a copy with your line in it.");
+  const [{ count }] = await sql`SELECT count(*)::int AS count FROM lines WHERE team_id = ${team.id} AND created_at > now() - interval '1 day'`;
+  if (count >= 60) throw new HttpError(429, "This team has posted 60 lines today.");
+  const [line] = await sql`INSERT INTO lines (team_id, author, body) VALUES (${team.id}, ${author}, ${text}) RETURNING id`;
+  return line.id as number;
 }
 
 async function report(test: boolean) {
@@ -200,13 +254,14 @@ async function report(test: boolean) {
 
 function slugify(name: string) {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "team";
-  return `${base}-${Math.random().toString(36).slice(2, 7)}`;
+  return `${base}-${randomBytes(6).toString("base64url").toLowerCase().replace(/[^a-z0-9]/g, "x")}`;
 }
 
-export default async (req: Request, _ctx: Context) => {
+export default async (req: Request, ctx: Context) => {
   const url = new URL(req.url);
   const parts = url.pathname.replace(/^\/api\/?/, "").split("/").filter(Boolean);
   const { sql } = db();
+  const who = whoOf(ctx);
   try {
     // GET /api/teams/:slug
     if (req.method === "GET" && parts[0] === "teams" && parts.length === 2) return json(await teamState(parts[1]));
@@ -215,15 +270,19 @@ export default async (req: Request, _ctx: Context) => {
       const body = await readBody(req);
       const name = clean(body.name, 40);
       if (name.length < 2) throw new HttpError(400, "Give your team a name.");
-      const slug = slugify(name);
-      const [team] = await sql`INSERT INTO teams (slug, name) VALUES (${slug}, ${name}) RETURNING id`;
-      // "Try it with your line" on the demo: a private copy of the demo team's sample updates plus yours
+      const author = clean(body.author, 24);
+      const text = clean(body.body, 200);
       if (body.fromDemo) {
-        const author = clean(body.author, 24);
-        const text = clean(body.body, 200);
         if (author.length < 1) throw new HttpError(400, "Add your name.");
         if (text.length < 12) throw new HttpError(400, "Say a little more: one specific thing you worked on.");
-        const from = DEMOS[String(body.fromDemo)] ? String(body.fromDemo) : "demo";
+      }
+      const [{ count: mine }] = await sql`SELECT count(*)::int AS count FROM teams WHERE who = ${who} AND created_at > now() - interval '1 day'`;
+      if (mine >= WHO_DAILY_TEAMS && !isTestRequest(req)) throw new HttpError(429, "You've started a lot of teams today. Share one of them, and come back tomorrow for more.");
+      const slug = slugify(name);
+      const [team] = await sql`INSERT INTO teams (slug, name, who) VALUES (${slug}, ${name}, ${who}) RETURNING id`;
+      // "Try it with your line" on the demo: a private copy of the demo team's sample updates plus yours
+      if (body.fromDemo) {
+        const from = has(DEMOS, body.fromDemo) ? String(body.fromDemo) : "demo";
         const demoId = await ensureDemo(from);
         await sql`INSERT INTO lines (team_id, author, body, is_sample, created_at) SELECT ${team.id}, author, body, TRUE, now() - interval '1 minute' FROM lines WHERE team_id = ${demoId} AND is_sample ORDER BY id LIMIT 7`;
         const [line] = await sql`INSERT INTO lines (team_id, author, body) VALUES (${team.id}, ${author}, ${text}) RETURNING id`;
@@ -233,24 +292,19 @@ export default async (req: Request, _ctx: Context) => {
     }
     // POST /api/teams/:slug/lines {author, body}
     if (req.method === "POST" && parts[0] === "teams" && parts[2] === "lines") {
-      const team = await getTeam(parts[1]);
       const body = await readBody(req);
-      const author = clean(body.author, 24);
-      const text = clean(body.body, 200);
-      if (author.length < 1) throw new HttpError(400, "Add your name.");
-      if (text.length < 12) throw new HttpError(400, "Say a little more: one specific thing you worked on.");
-      const [{ count }] = await sql`SELECT count(*)::int AS count FROM lines WHERE team_id = ${team.id} AND created_at > now() - interval '1 day'`;
-      if (count >= 60) throw new HttpError(429, "This team has posted 60 lines today.");
-      await sql`INSERT INTO lines (team_id, author, body) VALUES (${team.id}, ${author}, ${text})`;
+      await addLine(parts[1], body.author, body.body);
       return json(await teamState(parts[1]), 201);
     }
     // POST /api/teams/:slug/puzzles
     if (req.method === "POST" && parts[0] === "teams" && parts[2] === "puzzles") {
-      return json(await newPuzzle(parts[1], url.searchParams.get("test") === "1", url.searchParams.get("setter")), 201);
+      const test = isTestRequest(req);
+      return json(await newPuzzle(parts[1], { isTest: test, force: url.searchParams.get("setter"), who }), 201);
     }
     // POST /api/puzzles/:id/solves {name, seconds, revealed, stars}
     if (req.method === "POST" && parts[0] === "puzzles" && parts[2] === "solves") {
       const id = Number(parts[1]);
+      if (!Number.isInteger(id) || id < 1) throw new HttpError(404, "No such puzzle.");
       const body = await readBody(req);
       const name = clean(body.name, 24) || "Someone";
       const seconds = Math.max(1, Math.min(36000, Math.round(Number(body.seconds) || 0)));
@@ -258,7 +312,10 @@ export default async (req: Request, _ctx: Context) => {
       const stars = body.stars == null ? null : Math.max(1, Math.min(5, Math.round(Number(body.stars))));
       const exists = await sql`SELECT id FROM puzzles WHERE id = ${id}`;
       if (!exists.length) throw new HttpError(404, "No such puzzle.");
-      await sql`INSERT INTO solves (puzzle_id, name, seconds, revealed, stars) VALUES (${id}, ${name}, ${seconds}, ${revealed}, ${stars})`;
+      // one time per device per puzzle, so a script can't flood a board or the setter ratings
+      const dupe = await sql`SELECT 1 FROM solves WHERE puzzle_id = ${id} AND who = ${who} LIMIT 1`;
+      if (dupe.length) throw new HttpError(409, "A time for this puzzle was already posted from this device.");
+      await sql`INSERT INTO solves (puzzle_id, name, seconds, revealed, stars, who) VALUES (${id}, ${name}, ${seconds}, ${revealed}, ${stars}, ${who})`;
       return json({ ok: true }, 201);
     }
     // GET /api/report

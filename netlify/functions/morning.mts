@@ -14,7 +14,7 @@ export default async () => {
   const done: string[] = [];
   for (const { slug } of teams) {
     try {
-      await newPuzzle(slug as string, false);
+      await newPuzzle(slug as string, { isTest: false, who: "scheduled" });
       done.push(slug as string);
     } catch (e) {
       console.error("morning puzzle failed", slug, (e as Error).message);

@@ -51,4 +51,4 @@ AI Gateway only works on a deployed Netlify site, so the checks run against a de
 
 ## Privacy
 
-Yesterword stores the names and lines you type, the puzzles made from them and your solve times. There are no accounts, cookies or analytics. Your progress on a grid is kept in your own browser.
+Yesterword stores the names and lines you type, the puzzles made from them and your solve times, plus a salted hash of your IP address that is used only for rate limits. There are no accounts, cookies or analytics. Your progress on a grid is kept in your own browser.
