@@ -29,36 +29,11 @@ function BrandMark() {
   );
 }
 
-// the masthead's decoration, per direction: A a big serif wordmark, B cut-paper letter tiles, C margin doodles
-function HeroArt({ names }: { names: string[] }) {
-  const tiles = "YESTERWORD".split("");
+// the masthead's big serif wordmark, which the puzzle window overlaps
+function HeroArt() {
   return (
     <div className="hero-art" aria-hidden="true">
       <div className="art-wordmark">Yesterword</div>
-      <div className="art-tiles">
-        {tiles.map((ch, i) => (
-          <span key={i} className={`tile t${i}`}>
-            {ch}
-          </span>
-        ))}
-      </div>
-      <div className="art-doodles">
-        {names.slice(0, 4).map((n, i) => (
-          <span key={n} className={`tagname n${i + 1}`}>
-            {n}
-          </span>
-        ))}
-        <svg className="squiggles" viewBox="0 0 1200 420" preserveAspectRatio="none">
-          <path d="M120 80c12-14 24 14 36 0s24 14 36 0" />
-          <path d="M1010 120l22 30 22-30" />
-          <circle cx="260" cy="300" r="7" />
-          <circle cx="980" cy="330" r="6" />
-          <path d="M1080 260c20 8 30 26 22 44" />
-          <path d="M80 250l40 6" />
-          <rect x="900" y="40" width="22" height="14" transform="rotate(-18 911 47)" />
-          <path d="M300 60c8 10 22 12 30 2" />
-        </svg>
-      </div>
     </div>
   );
 }
@@ -192,12 +167,12 @@ function Team({ slug, go }: { slug: string; go: (p: string) => void }) {
   return (
     <main className={`page team${state.team.is_demo ? " is-demo" : ""}`}>
       <section className="hero">
-        <HeroArt names={[...new Set(state.lines.map((l) => l.author))]} />
+        <HeroArt />
         <div className="hero-copy">
           <h1>
             {state.team.is_demo ? (
               <>
-                Yesterday's work, as a <span className="hl">crossword</span>.
+                Yesterday's work, as a crossword.
               </>
             ) : (
               state.team.name

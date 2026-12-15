@@ -1,0 +1,104 @@
+/* Yesterword theme, built on Dia's measured system (diabrowser.com; design/refs/dia/spec.md):
+   a golden leaf-light band, a big serif wordmark the window overlaps, a cream page,
+   black pill buttons, warm window chrome. */
+
+:root {
+  --paper: #fbfaf6; --sheet: #ffffff; --sheet-2: #f6f3e9;
+  --ink: #000000; --ink-2: #262626; --ink-3: #5f5d57;
+  --rule: #e8e6df; --rule-strong: #8d8b84;
+  --act: #ffcb30; --on-act: #000000; --act-ink: #000000; --mark: #ffe48c; --on-mark: #000000;
+  --focus: #000000;
+  --btn-bg: #000000; --btn-fg: #ffffff; --btn-border: #000000; --btn-radius: 999px;
+  --ghost-bg: #ffffff; --ghost-fg: #000000; --ghost-border: rgba(0, 0, 0, 0.3);
+  --h-control: 46px; --pad-control: 26px; --btn-weight: 400;
+  --font-display: "Newsreader", Georgia, serif;
+  --font-heading: "Newsreader", Georgia, serif;
+  --font-ui: "Hanken Grotesk", system-ui, sans-serif;
+  --font-body: "Hanken Grotesk", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, monospace;
+  --fs-display: clamp(30px, calc(30px + 12 * ((100vw - 375px) / 1065)), 42px);
+  --fs-h2: clamp(30px, calc(30px + 18 * ((100vw - 375px) / 1065)), 48px);
+  --fs-h3: 22px; --fs-why: 17px;
+  --weight-display: 500; --weight-heading: 500; --track-display: -0.03em; --track-heading: -0.02em;
+  --lh-display: 1.1; --lh-heading: 1.15;
+  --r-control: 10px; --r-card: 12px; --r-window: 12px;
+  --card-edge: rgba(0, 0, 0, 0.09);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 24px rgba(0, 0, 0, 0.06);
+  --shadow-window: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 28px rgba(0, 0, 0, 0.1);
+  --chrome-bg: #fdf3d2; --chrome-fg: #5f5d57; --chrome-font: "Hanken Grotesk", system-ui, sans-serif;
+  --dots-display: inline-flex; --dot-1: #ff5f57; --dot-2: #febc2e; --dot-3: #28c840;
+  --page-max: 1184px; --pad-panel: 32px;
+  --cell-word: #fff2c2; --cell-active: #ffcb30; --cell-mine: #e09a00; --clue-active: #fff2c2;
+  --cell-font: "Hanken Grotesk", system-ui, sans-serif;
+  --brand-font: "Newsreader", Georgia, serif; --brand-size: 17px; --brand-weight: 500;
+  --tab-bg: rgba(255, 255, 255, 0.72); --tab-border: rgba(0, 0, 0, 0.12); --tab-on-bg: #000000; --tab-on-fg: #ffffff;
+  --finish-bg: #fff2c2; --star: #e09a00;
+  --fs-display-phone: 28px;
+}
+
+/* header: one white floating pill, centred: logo and three links */
+.top-in { justify-content: center; padding-top: 18px; min-height: 0; }
+.top-in {
+  width: fit-content; max-width: calc(100% - 2 * var(--gutter));
+  background: #ffffff; border-radius: 14px; padding: 6px 8px 6px 14px; margin-top: 18px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 18px rgba(0, 0, 0, 0.08); gap: 22px;
+}
+.top { padding: 0 var(--gutter); }
+.nav-cta {
+  background: none; color: #000 !important; border: 0; padding: 0 8px; min-height: 36px; box-shadow: none;
+}
+.nav { gap: 18px; }
+.nav a { font-size: 16px; }
+
+/* the golden band behind the masthead, ending in a cream curve halfway down the window */
+.team .hero { --hero-pad-top: 44px; --hero-pad-bottom: 0; }
+.app { position: relative; overflow-x: clip; --band-h: 300px; }
+.app:has(.team) { --band-h: 720px; }
+.app::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: var(--band-h); z-index: 0;
+  background: #ffcb30 url("/images/leaf-light.webp") center top / cover no-repeat;
+}
+.app::after {
+  content: ""; position: absolute; left: -10%; right: -10%; top: calc(var(--band-h) - 150px); height: 300px; z-index: 0;
+  background: var(--paper); border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+}
+.page { position: relative; z-index: 1; }
+.team .art-wordmark {
+  display: block; text-align: center;
+  font-family: "Newsreader", Georgia, serif; font-weight: 400; font-size: clamp(120px, 17vw, 250px);
+  line-height: 0.82; letter-spacing: -0.045em; color: #fff8e4; white-space: nowrap; pointer-events: none;
+}
+.team .hero { display: flex; flex-direction: column; }
+.team .hero-art { order: 3; margin-top: 34px; }
+.team .hero-copy { order: 1; }
+.team .papers { order: 2; }
+.team .hero h1 { color: #000; }
+.team .hero-why { color: #1f1a0a; }
+.team .desk { margin-top: clamp(-120px, -8vw, -40px); }
+.win-title { text-align: center; }
+.win-date { font-family: var(--font-mono); font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); }
+.addline h2,
+.setters h1 { font-weight: 400; }
+@media (max-width: 760px) {
+  .top-in { margin-top: 10px; padding: 4px 4px 4px 10px; gap: 8px; }
+  .nav { gap: 4px; }
+  .nav a { padding: 0 6px; font-size: 15px; }
+  .team .art-wordmark { display: none; }
+  .team .hero { padding: 18px 0 14px; }
+  .team .desk { margin-top: 0; }
+  .app { --band-h: 220px; }
+  .app:has(.team) { --band-h: 330px; }
+  .team .hero-art { display: none; }
+  .app::after { top: calc(var(--band-h) - 60px); height: 120px; }
+}
+
+
+/* pages without the puzzle: the same band, shorter, with the title on it */
+.app:not(:has(.team))::after { height: 180px; top: calc(var(--band-h) - 90px); }
+.setters h1, .narrow h1 { margin: 52px auto 0; text-align: center; max-width: 22ch; min-height: calc(var(--band-h) - 112px); }
+@media (max-width: 760px) {
+  .app:not(:has(.team))::after { height: 80px; top: calc(var(--band-h) - 40px); }
+  .setters h1, .narrow h1 { margin-top: 28px; }
+}
+.narrow { padding-top: 0; }
+.state-page { padding-top: 120px; }
