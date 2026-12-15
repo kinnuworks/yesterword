@@ -484,7 +484,7 @@ function AddLine({ state, setting, onAdded, onSet, go }: { state: TeamState; set
       <h2>What did you work on today?</h2>
       <p className="muted">
         {state.team.is_demo
-          ? "One specific line. You'll get your own copy of this demo team with your line added, and the next setter puts it in a fresh puzzle in about 15 seconds."
+          ? "One specific line. You'll get your own copy of this demo team with your line added, and an AI setter puts it in a fresh puzzle within seconds."
           : "One specific line. The next puzzle turns it into a clue for your team."}
       </p>
       <form onSubmit={add}>
