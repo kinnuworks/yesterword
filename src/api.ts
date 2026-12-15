@@ -72,5 +72,5 @@ export const api = {
   newPuzzle: (slug: string) => call<TeamState>(`/api/teams/${slug}/puzzles`, { method: "POST" }),
   solve: (id: number, s: { name: string; seconds: number; revealed: number; stars: number | null }) =>
     call<{ ok: true }>(`/api/puzzles/${id}/solves`, { method: "POST", body: JSON.stringify(s) }),
-  report: () => call<{ setters: SetterStats[] }>(`/api/report`),
+  report: () => call<{ setters: SetterStats[]; tests: SetterStats[] }>(`/api/report`),
 };

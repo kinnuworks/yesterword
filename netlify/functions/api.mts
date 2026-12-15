@@ -162,7 +162,7 @@ export async function newPuzzle(slug: string, isTest: boolean) {
   return { ...(await teamState(slug)), tried };
 }
 
-async function report() {
+async function report(test: boolean) {
   const { sql } = db();
   const rows = await sql`
     SELECT p.setter,
@@ -170,15 +170,15 @@ async function report() {
       sum(p.proposed)::int AS proposed,
       sum(p.passed)::int AS passed,
       percentile_cont(0.5) WITHIN GROUP (ORDER BY p.latency_ms)::int AS median_ms,
-      (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY s.seconds) FROM solves s JOIN puzzles q ON q.id = s.puzzle_id WHERE q.setter = p.setter AND s.revealed = 0 AND NOT q.is_test)::int AS median_solve_s,
-      (SELECT round(avg(s.stars)::numeric, 1) FROM solves s JOIN puzzles q ON q.id = s.puzzle_id WHERE q.setter = p.setter AND s.stars IS NOT NULL AND NOT q.is_test)::float AS stars,
-      (SELECT count(*) FROM solves s JOIN puzzles q ON q.id = s.puzzle_id WHERE q.setter = p.setter AND s.stars IS NOT NULL AND NOT q.is_test)::int AS ratings
-    FROM puzzles p WHERE NOT p.is_test GROUP BY p.setter`;
+      (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY s.seconds) FROM solves s JOIN puzzles q ON q.id = s.puzzle_id WHERE q.setter = p.setter AND s.revealed = 0 AND q.is_test = ${test})::int AS median_solve_s,
+      (SELECT round(avg(s.stars)::numeric, 1) FROM solves s JOIN puzzles q ON q.id = s.puzzle_id WHERE q.setter = p.setter AND s.stars IS NOT NULL AND q.is_test = ${test})::float AS stars,
+      (SELECT count(*) FROM solves s JOIN puzzles q ON q.id = s.puzzle_id WHERE q.setter = p.setter AND s.stars IS NOT NULL AND q.is_test = ${test})::int AS ratings
+    FROM puzzles p WHERE p.is_test = ${test} GROUP BY p.setter`;
   const fails = await sql`
     SELECT p.setter, f AS check, count(*)::int AS n
     FROM puzzles p, jsonb_array_elements(p.checks) c, jsonb_array_elements_text(c->'failed') f
-    WHERE NOT p.is_test GROUP BY p.setter, f`;
-  const misses = await sql`SELECT setter, count(*)::int AS n FROM setter_misses WHERE NOT is_test GROUP BY setter`;
+    WHERE p.is_test = ${test} GROUP BY p.setter, f`;
+  const misses = await sql`SELECT setter, count(*)::int AS n FROM setter_misses WHERE is_test = ${test} GROUP BY setter`;
   return ORDER.map((key) => {
     const r = rows.find((x) => x.setter === key);
     return {
@@ -261,7 +261,7 @@ export default async (req: Request, _ctx: Context) => {
       return json({ ok: true }, 201);
     }
     // GET /api/report
-    if (req.method === "GET" && parts[0] === "report") return json({ setters: await report() });
+    if (req.method === "GET" && parts[0] === "report") return json({ setters: await report(false), tests: await report(true) });
     throw new HttpError(404, "Not found.");
   } catch (e) {
     if (e instanceof HttpError) return json({ error: e.message }, e.status);

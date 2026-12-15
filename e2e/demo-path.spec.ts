@@ -17,7 +17,7 @@ test("first screen is a playable puzzle; solving a word opens the update behind 
 
 test("setter report card lists all three providers from the database", async ({ page }) => {
   await page.goto("/setters");
-  const table = page.getByTestId("report");
+  const table = page.getByTestId("report-tests");
   await expect(table).toBeVisible();
   for (const name of ["Anthropic", "OpenAI", "Google"]) await expect(table).toContainText(name);
 });

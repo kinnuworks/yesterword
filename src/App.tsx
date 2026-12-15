@@ -455,31 +455,52 @@ function NewTeam({ go }: { go: (p: string) => void }) {
   );
 }
 
+const checkNames: Record<string, string> = {
+  one_word_3_to_12_letters: "not one 3–12 letter word",
+  cites_a_real_update: "cited no real update",
+  answer_from_its_update: "answer not in its update",
+  not_a_person_name: "answer was a person's name",
+  answer_not_in_clue: "answer given away in the clue",
+  short_clue: "clue too long",
+  no_duplicates: "duplicate answer",
+};
+
 function Setters() {
-  const [data, setData] = useState<SetterStats[] | null>(null);
+  const [data, setData] = useState<{ setters: SetterStats[]; tests: SetterStats[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
-    api.report().then((d) => setData(d.setters), (e) => setErr(e.message));
+    api.report().then(setData, (e) => setErr(e.message));
   }, []);
-  const checkNames: Record<string, string> = {
-    one_word_3_to_12_letters: "not one 3–12 letter word",
-    cites_a_real_update: "cited no real update",
-    answer_from_its_update: "answer not in its update",
-    not_a_person_name: "answer was a person's name",
-    answer_not_in_clue: "answer given away in the clue",
-    short_clue: "clue too long",
-    no_duplicates: "duplicate answer",
-  };
   return (
     <main className="page">
       <h1>Which AI sets the fairest clues?</h1>
       <p className="muted">
-        The "setter" is the AI model that picks the answers and writes the clues. Three models from three providers take turns, all called through Netlify AI Gateway with no API keys in this app, so no team depends on one provider and you can see which one your team rates highest. If a setter errors or can't fit five answers, the next one steps in. Each proposed answer is checked automatically before it can go in the grid; these numbers come straight from Netlify Database and count every real puzzle set on this site (our own test puzzles are excluded).
+        The "setter" is the AI model that picks the answers and writes the clues. Three models from three providers take turns, all called through Netlify AI Gateway with no API keys in this app, so no team depends on one provider and you can see which one your team rates highest. If a setter errors or can't fit five answers, the next one steps in. Each proposed answer is checked automatically before it can go in the grid; these numbers come straight from Netlify Database. Puzzles set by visitors and our own test puzzles are counted in separate tables.
       </p>
       {err && <p className="error">{err}</p>}
       {!data && !err && <p className="muted">Loading…</p>}
       {data && (
-        <table className="report" data-testid="report">
+        <>
+          <h2>Puzzles set by visitors</h2>
+          {data.setters.every((s) => s.puzzles === 0) ? (
+            <p className="muted" data-testid="report-empty">No visitor has set a puzzle yet. Add your line on the front page and yours will be the first counted here.</p>
+          ) : (
+            <ReportTable rows={data.setters} testid="report" />
+          )}
+          <h2>Our own test puzzles</h2>
+          <p className="muted">
+            Puzzles we set while building and break-testing the app, including one team whose updates try to hijack the setter. Counted separately, never as use.
+          </p>
+          <ReportTable rows={data.tests} testid="report-tests" />
+        </>
+      )}
+    </main>
+  );
+}
+
+function ReportTable({ rows, testid }: { rows: SetterStats[]; testid: string }) {
+  return (
+        <table className="report" data-testid={testid}>
           <thead>
             <tr>
               <th>Setter</th>
@@ -493,7 +514,7 @@ function Setters() {
             </tr>
           </thead>
           <tbody>
-            {data.map((s) => {
+            {rows.map((s) => {
               const top = Object.entries(s.fails).sort((a, b) => b[1] - a[1])[0];
               return (
                 <tr key={s.key}>
@@ -513,7 +534,5 @@ function Setters() {
             })}
           </tbody>
         </table>
-      )}
-    </main>
   );
 }
