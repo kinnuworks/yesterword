@@ -6,6 +6,8 @@ Yesterday's work, as a crossword. Each teammate posts one line about their day. 
 
 It runs on Netlify AI Gateway, so the app calls models from Anthropic, OpenAI and Google with no API keys. The models take turns as the puzzle's "setter": if one provider errors, the next one sets the puzzle, and the report card shows which model's clues your team rates highest. Every team, update, puzzle and solve is stored in Netlify Database.
 
+![Solving two words of the sample puzzle; each solved word opens the teammate's update behind it](docs/core-loop.gif)
+
 **Live:** https://yesterword.netlify.app
 
 Try it in 30 seconds:
