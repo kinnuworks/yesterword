@@ -9,7 +9,9 @@ const TEAM_DAILY_CAP = 6; // fresh puzzles per team per day
 const TEAM_DAILY_ATTEMPTS = 8; // puzzle requests per team per day, failed ones included
 const WHO_DAILY_ATTEMPTS = 10; // puzzle requests per visitor per day
 const WHO_DAILY_TEAMS = 6; // teams created per visitor per day
-const GLOBAL_DAILY_ATTEMPTS = Number(process.env.GLOBAL_DAILY_CAP ?? 100); // protects the Free plan's AI credits
+// The Free plan's credits must keep the site live through 31 December, so AI calls have a daily and a total budget.
+const GLOBAL_DAILY_ATTEMPTS = Number(process.env.GLOBAL_DAILY_CAP ?? 15);
+const TOTAL_ATTEMPTS = Number(process.env.TOTAL_ATTEMPT_CAP ?? 80);
 
 const has = (o: object, k: unknown) => typeof k === "string" && Object.hasOwn(o, k);
 
@@ -159,12 +161,14 @@ export async function newPuzzle(slug: string, opts: PuzzleOpts) {
   // Reserve an attempt before calling any model, then count everything up to and including it,
   // so failed attempts count and parallel requests can't all pass the check at once.
   const [attempt] = await sql`INSERT INTO attempts (team_id, who) VALUES (${team.id}, ${who}) RETURNING id`;
+  const [{ total }] = await sql`SELECT count(*)::int AS total FROM attempts WHERE id <= ${attempt.id}`;
   const [c] = await sql`SELECT count(*)::int AS g,
       count(*) FILTER (WHERE team_id = ${team.id})::int AS t,
       count(*) FILTER (WHERE who = ${who})::int AS w
     FROM attempts WHERE created_at > now() - interval '1 day' AND id <= ${attempt.id}`;
   const over =
-    c.g > GLOBAL_DAILY_ATTEMPTS ? "Every setter is booked for today. Solve today's puzzle and come back tomorrow."
+    total > TOTAL_ATTEMPTS ? "The setters have used this month's AI budget. Every puzzle already set still plays, and new puzzles return on 31 December."
+    : c.g > GLOBAL_DAILY_ATTEMPTS ? "Every setter is booked for today. Solve today's puzzle and come back tomorrow."
     : c.t > TEAM_DAILY_ATTEMPTS ? "This team has asked for enough puzzles today. The setter is resting until tomorrow."
     : !isTest && who !== "scheduled" && c.w > WHO_DAILY_ATTEMPTS ? "You've asked for a lot of puzzles today. Solve one, and come back tomorrow for more."
     : null;

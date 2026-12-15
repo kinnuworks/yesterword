@@ -35,7 +35,7 @@ Evidence, stated plainly: no real users yet; it was built for this hackathon. In
 ## What doesn't work yet
 
 - Teams have no accounts. Anyone with a team's link can read and post to it, so don't post anything private.
-- A team gets six fresh puzzles a day and the whole site has a daily cap, to keep AI Gateway spending inside the free plan's credits. When a cap is hit the page says so.
+- AI Gateway calls run on the Free plan's monthly credits, so the site has a daily and a monthly budget for new puzzles, plus per-team and per-visitor limits. When a budget runs out the page says so, and every puzzle already set still plays.
 - The automatic checks catch broken answers. They can't judge whether a clue is witty or fair to a teammate who missed the meeting; that's what the star rating is for.
 
 ## Run it locally

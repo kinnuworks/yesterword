@@ -12,7 +12,7 @@ export const SETTERS: Record<SetterKey, { model: string; label: string; provider
   gpt: { model: "gpt-6.1-sol", label: "GPT-6.1 Sol", provider: "OpenAI" },
   gemini: { model: "gemini-3.8-flash", label: "Gemini 3.8 Flash", provider: "Google" },
 };
-export const ORDER: SetterKey[] = ["gemini", "claude", "gpt"];
+export const ORDER: SetterKey[] = ["claude", "gemini", "gpt"]; // a new team starts with the fastest and cheapest setter
 
 export type Line = { id: number; author: string; body: string };
 
