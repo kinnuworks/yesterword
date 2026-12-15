@@ -102,9 +102,11 @@
 .byline { padding: 12px 20px 0; color: var(--ink-3); font-size: 14px; font-family: var(--font-ui); }
 .byline strong { color: var(--ink); }
 .mine-note {
-  margin: 12px 20px 0; padding: 8px 12px; border-radius: var(--r-control);
-  background: var(--mark); color: var(--on-mark); font-size: 15px; max-width: none;
+  margin: 12px 20px 0; padding: 10px 14px; border-radius: var(--r-control);
+  background: var(--act); color: var(--on-act); font-size: 16px; font-weight: 600; max-width: none;
+  animation: stamp var(--dur-signature) var(--ease-pop) both;
 }
+@keyframes stamp { from { opacity: 0; transform: scale(0.96) translateY(-4px); } }
 
 /* crossword */
 .xw { display: grid; grid-template-columns: minmax(280px, 560px) 1fr; gap: 28px; align-items: start; padding: 16px 20px 20px; position: relative; }
@@ -125,7 +127,10 @@
 .cell.is-active { background: var(--cell-active); }
 .cell.is-active .cell-letter { color: var(--cell-active-ink); }
 .cell.is-solved .cell-letter { color: var(--cell-solved-ink); }
-.cell.is-mine::after { content: ""; position: absolute; inset: 2px; border: 2.5px solid var(--cell-mine); pointer-events: none; }
+.cell.is-mine { background: var(--cell-mine-bg, var(--mark)); }
+.cell.is-mine::after { content: ""; position: absolute; inset: -1.5px; border: 3px solid var(--cell-mine); pointer-events: none; z-index: 1; }
+.cell.is-mine.is-active { background: var(--cell-active); }
+.clue.is-mine { box-shadow: inset 3px 0 0 var(--cell-mine); }
 .cell.is-wrong .cell-letter { color: var(--bad); text-decoration: line-through; }
 .cell-num { position: absolute; top: 2px; left: 3px; font-size: 13px; line-height: 1; color: var(--ink-2); font-family: var(--font-ui); }
 .cell-letter { font-family: var(--cell-font); font-weight: 600; font-size: clamp(15px, 2.4vw, 24px); text-transform: uppercase; color: var(--ink); }

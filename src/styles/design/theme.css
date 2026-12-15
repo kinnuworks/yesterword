@@ -28,7 +28,7 @@
   --chrome-bg: #fdf3d2; --chrome-fg: #5f5d57; --chrome-font: "Hanken Grotesk", system-ui, sans-serif;
   --dots-display: inline-flex; --dot-1: #ff5f57; --dot-2: #febc2e; --dot-3: #28c840;
   --page-max: 1184px; --pad-panel: 32px;
-  --cell-word: #fff2c2; --cell-active: #ffcb30; --cell-mine: #e09a00; --clue-active: #fff2c2;
+  --cell-word: #fff6d6; --cell-active: #ffcb30; --cell-mine: #d08c00; --cell-mine-bg: #ffe48c; --clue-active: #fff2c2;
   --cell-font: "Hanken Grotesk", system-ui, sans-serif;
   --brand-font: "Newsreader", Georgia, serif; --brand-size: 17px; --brand-weight: 500;
   --tab-bg: rgba(255, 255, 255, 0.72); --tab-border: rgba(0, 0, 0, 0.12); --tab-on-bg: #000000; --tab-on-fg: #ffffff;

@@ -6,6 +6,6 @@ export default defineConfig({
   plugins: [react()],
   preview: {
     port: 4317,
-    proxy: { "/api": { target: "https://dev1--yesterword.netlify.app", changeOrigin: true } },
+    proxy: { "/api": { target: "https://design--yesterword.netlify.app", changeOrigin: true } },
   },
 });

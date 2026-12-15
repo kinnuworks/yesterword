@@ -197,7 +197,7 @@ export function Crossword({
         return (
           <li
             key={d + w.number}
-            className={`clue ${currentWord === w ? "is-active" : ""} ${isSolved ? "is-solved" : ""}`}
+            className={`clue ${currentWord === w ? "is-active" : ""} ${isSolved ? "is-solved" : ""} ${highlightLineIds?.has(w.lineId) ? "is-mine" : ""}`}
             onClick={() => selectWord(w)}
             data-testid={`clue-${w.number}-${d}`}
           >
