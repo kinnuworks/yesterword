@@ -26,7 +26,7 @@ export type Check = {
 const SYSTEM = `You set a small daily crossword for a work team. Its answers come from the team's own one-line updates, so solving it is how teammates learn what everyone did.
 From the numbered updates, pick 9 to 12 answers.
 Rules:
-- Each answer is ONE English word, 3 to 10 letters, letters only, that appears in its update (or is a plain form of a word in it, e.g. "replayed" -> REPLAYED). Never a person's name.
+- Each answer is ONE English word, 3 to 12 letters, letters only, that appears in its update (or is a plain form of a word in it, e.g. "replayed" -> REPLAYED). Never a person's name.
 - Prefer the most telling word of the update: the thing that was built, fixed, shipped, drained or learned.
 - Use each update at least once if you can, and at most twice.
 - Each clue: under 12 words, fair and a little witty, and it names who did it, e.g. "What Priya finally drained after the outage". Never put the answer, or any form of it, in the clue. No letter count; it is added later.
@@ -121,7 +121,8 @@ const words = (s: string) => s.split(/[^A-Za-z]+/).map(normalise).filter(Boolean
 // Automatic checks on every proposed answer. An answer is used only if it fails none.
 export function checkEntries(entries: ReturnType<typeof parseEntries>, lines: Line[]): Check[] {
   const byId = new Map(lines.map((l) => [l.id, l]));
-  const authors = new Set(lines.map((l) => normalise(l.author)));
+  // every part of every author's name: "Priya Shah" and "tom.okafor" give PRIYA, SHAH, TOM, OKAFOR
+  const authors = new Set(lines.flatMap((l) => [normalise(l.author), ...words(l.author)]).filter((n) => n.length >= 2));
   const seen = new Set<string>();
   return entries.map((e) => {
     const answer = normalise(e.answer);
@@ -138,7 +139,8 @@ export function checkEntries(entries: ReturnType<typeof parseEntries>, lines: Li
     if (authors.has(answer)) failed.push("not_a_person_name");
     const clueWords = words(e.clue);
     const stem = answer.slice(0, Math.max(4, Math.min(answer.length - 1, 5)));
-    if (clueWords.some((w) => w === answer || (answer.length >= 5 && w.startsWith(stem)))) failed.push("answer_not_in_clue");
+    // short answers count as given away when a clue word starts with them (FIX in "Fixed")
+    if (clueWords.some((w) => w === answer || (answer.length >= 5 ? w.startsWith(stem) : w.startsWith(answer)))) failed.push("answer_not_in_clue");
     if (!e.clue || e.clue.split(/\s+/).length > 16) failed.push("short_clue");
     // a clue is plain words about the update: no links, handles, or numbers the update doesn't contain
     const digits = e.clue.match(/\d+/g) ?? [];

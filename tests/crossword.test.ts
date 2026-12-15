@@ -98,3 +98,27 @@ describe("plain clue check", () => {
     expect(r[2].failed).toContain("plain_clue");
   });
 });
+
+describe("bug check on 10eb484: names and short answers", () => {
+  it("rejects any part of an author's full name, and a short answer whose word is in its clue", () => {
+    const lines = [
+      { id: 1, author: "Priya Shah", body: "Priya fixed the retry queue after Friday's outage." },
+      { id: 2, author: "tom.okafor", body: "Fixed the flaky deploy step for Tom and the team." },
+    ];
+    const r = checkEntries(
+      parseEntries(JSON.stringify({ entries: [
+        { answer: "PRIYA", clue: "Who drained the queue", line: 1 },
+        { answer: "SHAH", clue: "Surname of the queue fixer", line: 1 },
+        { answer: "OKAFOR", clue: "Who fixed the deploy", line: 2 },
+        { answer: "FIX", clue: "Fixed, as Tom did to the deploy step", line: 2 },
+        { answer: "QUEUE", clue: "What Priya's retries drained", line: 1 },
+      ] })),
+      lines,
+    );
+    expect(r[0].failed).toContain("not_a_person_name");
+    expect(r[1].failed).toContain("not_a_person_name");
+    expect(r[2].failed).toContain("not_a_person_name");
+    expect(r[3].failed).toContain("answer_not_in_clue");
+    expect(r[4].failed).toEqual([]);
+  });
+});
