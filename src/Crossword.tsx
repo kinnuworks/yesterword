@@ -55,6 +55,9 @@ export function Crossword({
   const [dir, setDir] = useState<Dir>(first.dir);
   const [checked, setChecked] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  // on phones the clue bar scrolls away while you type low in the grid; a copy then floats at the top
+  const barRef = useRef<HTMLDivElement>(null);
+  const [barGone, setBarGone] = useState(false);
 
   useEffect(() => {
     localStorage.setItem(storageKey, JSON.stringify({ letters, revealed: [...revealed] }));
@@ -66,6 +69,13 @@ export function Crossword({
     return here.find((w) => w.dir === dir) ?? here[0];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, dir, words]);
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setBarGone(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [currentWord ? 1 : 0]);
 
   const solved = useMemo(() => {
     const s = new Set<number>();
@@ -100,14 +110,6 @@ export function Crossword({
     inputRef.current?.focus({ preventScroll: true });
   }
 
-  function step(delta: number) {
-    if (!currentWord) return;
-    const cs = cellsOf(currentWord);
-    const i = cs.findIndex(([r, c]) => r === active[0] && c === active[1]);
-    const j = i + delta;
-    if (j >= 0 && j < cs.length) setActive(cs[j]);
-  }
-
   function nextWord(delta: number) {
     const ordered = [...words].sort((a, b) => (a.dir === b.dir ? a.number - b.number : a.dir === "across" ? -1 : 1));
     const i = ordered.indexOf(currentWord);
@@ -117,12 +119,17 @@ export function Crossword({
 
   function type(ch: string) {
     const key = k(active[0], active[1]);
+    const overwrite = !!letters[key];
     setChecked(false);
     setLetters((l) => ({ ...l, [key]: ch }));
     if (!currentWord) return;
     const cs = cellsOf(currentWord);
     const i = cs.findIndex(([r, c]) => r === active[0] && c === active[1]);
-    // skip ahead to the next empty cell of this word, else the next cell
+    // retyping over letters moves cell by cell; filling a gap skips ahead to the next empty cell
+    if (overwrite) {
+      if (i + 1 < cs.length) setActive(cs[i + 1]);
+      return;
+    }
     for (let j = i + 1; j < cs.length; j++) {
       if (!letters[k(cs[j][0], cs[j][1])]) {
         setActive(cs[j]);
@@ -140,8 +147,19 @@ export function Crossword({
     } else if (key === "Backspace") {
       e.preventDefault();
       const kk = k(active[0], active[1]);
-      if (letters[kk]) setLetters((l) => ({ ...l, [kk]: "" }));
-      else step(-1);
+      setChecked(false);
+      if (letters[kk]) {
+        setLetters((l) => ({ ...l, [kk]: "" }));
+      } else if (currentWord) {
+        // on an empty cell, go back one and clear it
+        const cs = cellsOf(currentWord);
+        const i = cs.findIndex(([r, c]) => r === active[0] && c === active[1]);
+        if (i > 0) {
+          const prev = cs[i - 1];
+          setActive(prev);
+          setLetters((l) => ({ ...l, [k(prev[0], prev[1])]: "" }));
+        }
+      }
     } else if (key === "ArrowRight" || key === "ArrowLeft" || key === "ArrowUp" || key === "ArrowDown") {
       e.preventDefault();
       const want: Dir = key === "ArrowRight" || key === "ArrowLeft" ? "across" : "down";
@@ -225,12 +243,22 @@ export function Crossword({
       />
       <div className="xw-board">
         {currentWord && (
-          <div className="xw-current" aria-live="polite">
-            <strong>
-              {currentWord.number} {currentWord.dir}
-            </strong>{" "}
-            {currentWord.clue}
-          </div>
+          <>
+            <div className="xw-current" aria-live="polite" ref={barRef}>
+              <strong>
+                {currentWord.number} {currentWord.dir}
+              </strong>{" "}
+              {currentWord.clue}
+            </div>
+            {barGone && (
+              <div className="xw-float" aria-hidden="true">
+                <strong>
+                  {currentWord.number} {currentWord.dir}
+                </strong>{" "}
+                {currentWord.clue}
+              </div>
+            )}
+          </>
         )}
         <div
           className="xw-grid"

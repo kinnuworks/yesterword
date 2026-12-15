@@ -71,7 +71,7 @@ export default function App() {
               <span className="short">AI report card</span>
             </a>
             <a href="/new" className="nav-cta" onClick={(e) => (e.preventDefault(), go("/new"))}>
-              Start your team
+              <span className="long">Start your team</span><span className="short">New team</span>
             </a>
           </nav>
         </div>
@@ -147,7 +147,7 @@ function Team({ slug, go }: { slug: string; go: (p: string) => void }) {
     return (
       <main className="page state-page">
         <div className="state-card" role="alert">
-          <p className="error">{error ?? "This team link doesn't exist. Check the link, or start a team."}</p>
+          <p className="error">{error ?? "Something broke on our side. Try again in a moment."}</p>
           <p>
             <a href="/new" onClick={(e) => (e.preventDefault(), go("/new"))}>
               Start a team
@@ -204,9 +204,16 @@ function Team({ slug, go }: { slug: string; go: (p: string) => void }) {
       )}
 
       {!setting && (!state.puzzle || forced === "nopuzzle") && (
-        <p className="muted">
-          No puzzle yet. The setter needs at least three updates; this team has {state.fresh.length}.
-        </p>
+        <div className="state-card empty-card" data-testid="no-puzzle">
+          <p>
+            No puzzle yet. The AI setter needs at least three updates; this team has {state.fresh.length}.
+          </p>
+          {!state.team.is_demo && (
+            <p>
+              Send this link to your team so each person adds a line: <code>{shareUrl}</code>
+            </p>
+          )}
+        </div>
       )}
 
       {error && <p className="error">{error}</p>}
@@ -219,11 +226,11 @@ function Team({ slug, go }: { slug: string; go: (p: string) => void }) {
             : "A sample team's updates, set as a crossword by an AI model. Play it, or put your own line in a fresh puzzle."}{" "}
           <a href="#addline" className="jump">Add your line ↓</a>
         </p>
-      ) : (
+      ) : state.puzzle && forced !== "nopuzzle" ? (
         <p className="demo-note">
           Share this link with your team: <code>{shareUrl}</code>
         </p>
-      )}
+      ) : null}
 
       <AddLine
         state={state}
@@ -426,8 +433,13 @@ function Finish({ puzzleId, seconds, revealed, solves, onSaved, share }: { puzzl
       setErr((e as Error).message);
     }
   }
+  const boxRef = useRef<HTMLDivElement>(null);
+  // the finish box sits below the clue lists, so bring it into view when the last word goes in
+  useEffect(() => {
+    if (!saved) boxRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
   return (
-    <div className="finish" data-testid="finish">
+    <div className="finish" data-testid="finish" ref={boxRef}>
       <h3>
         Solved in {fmt(seconds)}
         {revealed ? ` with ${revealed} revealed` : ""}.
@@ -547,7 +559,7 @@ function AddLine({ state, setting, onAdded, onSet, go }: { state: TeamState; set
         </div>
       )}
       {!state.team.is_demo && <div className="setnext">
-        <button type="button" className="primary" onClick={onSet} disabled={setting || state.puzzlesLeftToday === 0} data-testid="set-puzzle">
+        <button type="button" className="primary" onClick={onSet} disabled={setting || state.puzzlesLeftToday === 0 || (!state.puzzle && state.fresh.length < 3)} data-testid="set-puzzle">
           Set a fresh puzzle now
         </button>
         <span className="muted">
@@ -583,7 +595,7 @@ function NewTeam({ go }: { go: (p: string) => void }) {
         <li>Once there are three lines, set the puzzle. Solving it is how you catch up on what everyone did.</li>
       </ol>
       <form onSubmit={create} className="newteam">
-        <input placeholder="Team name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required />
+        <input placeholder="Team name" value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={40} required />
         <button className="primary" disabled={busy}>
           {busy ? "Creating…" : "Create team link"}
         </button>
@@ -642,6 +654,8 @@ function Setters() {
 
 function ReportTable({ rows, testid }: { rows: SetterStats[]; testid: string }) {
   return (
+    <>
+      <p className="report-hint">Swipe the table sideways for more columns.</p>
       <div className="table-wrap">
         <table className="report" data-testid={testid}>
           <thead>
@@ -678,5 +692,6 @@ function ReportTable({ rows, testid }: { rows: SetterStats[]; testid: string }) 
           </tbody>
         </table>
       </div>
+    </>
   );
 }

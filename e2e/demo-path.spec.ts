@@ -58,3 +58,23 @@ test("every time on a team board carries a streak", async ({ request }) => {
   const st = await (await request.get("/api/teams/demo")).json();
   for (const s of st.solves) expect(Number.isInteger(s.streak) && s.streak >= 1).toBe(true);
 });
+
+test("retyping over wrong letters overwrites cell by cell; backspace on an empty cell deletes the one before", async ({ page, request }) => {
+  const state = await (await request.get("/api/teams/demo")).json();
+  const w = state.puzzle.words.find((x: { dir: string; answer: string }) => x.dir === "across" && x.answer.length >= 5);
+  const cell = (i: number) => page.getByTestId(`cell-${w.row}-${w.col + i}`);
+  await page.goto("/");
+  await expect(page.getByTestId("puzzle")).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId(`clue-${w.number}-across`).click();
+  await page.keyboard.type("xx");
+  await cell(0).click();
+  await page.keyboard.type(w.answer.toLowerCase());
+  for (let i = 0; i < w.answer.length; i++) await expect(cell(i)).toContainText(w.answer[i]);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByTestId("puzzle")).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId(`clue-${w.number}-across`).click();
+  await page.keyboard.type("abc");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Backspace");
+  for (let i = 0; i < 3; i++) await expect(cell(i)).not.toContainText(/[A-Z]/);
+});

@@ -311,3 +311,24 @@ input::placeholder { color: var(--ink-3); }
 .query { margin-top: 24px; }
 .query summary { cursor: pointer; font-size: 15px; }
 .query pre { margin: 12px 0 0; padding: 16px; border-radius: 12px; background: var(--sheet-2, #f4f1ea); font-size: 13px; line-height: 1.5; overflow-x: auto; white-space: pre; }
+
+/* click-through fixes */
+.empty-card { margin: 0 auto; position: relative; z-index: 3; }
+.empty-card code { overflow-wrap: anywhere; }
+.demo-note, .addline, .foot { position: relative; z-index: 3; }
+.xw-float { display: none; }
+.report-hint { display: none; }
+@media (max-width: 760px) {
+  .xw-float {
+    display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+    padding: 10px 14px; background: var(--sheet); border-bottom: 1px solid var(--rule);
+    box-shadow: var(--shadow-card); font-size: 15px; line-height: 1.35;
+  }
+  .xw-float strong { text-transform: capitalize; }
+  .report th { white-space: normal; min-width: 88px; }
+  .report-hint { display: block; font-size: 13px; color: var(--ink-3); margin-top: 6px; }
+  .nav { gap: 10px; }
+  .nav-cta { padding: 0 10px; font-size: 14px; }
+  .top-in { padding-inline: 10px; }
+  .cell-letter { margin-left: auto; margin-right: 3px; }
+}

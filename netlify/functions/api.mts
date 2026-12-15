@@ -102,7 +102,7 @@ export async function getTeam(slug: string) {
   const { sql } = db();
   if (has(DEMOS, slug)) await ensureDemo(slug);
   const rows = await sql`SELECT id, slug, name, is_demo FROM teams WHERE slug = ${slug}`;
-  if (!rows.length) throw new HttpError(404, "No team at this link.");
+  if (!rows.length) throw new HttpError(404, "This team link doesn't exist. Check the link, or start a team.");
   return rows[0] as { id: number; slug: string; name: string; is_demo: boolean };
 }
 
@@ -301,7 +301,7 @@ export default async (req: Request, ctx: Context) => {
     if (req.method === "POST" && parts[0] === "teams" && parts.length === 1) {
       const body = await readBody(req);
       const name = clean(body.name, 40);
-      if (name.length < 2) throw new HttpError(400, "Give your team a name.");
+      if (name.length < 2) throw new HttpError(400, "Give your team a name of at least two characters.");
       const author = clean(body.author, 24);
       const text = clean(body.body, 200);
       if (body.fromDemo) {
