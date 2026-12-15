@@ -367,7 +367,21 @@ function Puzzle({ state, mine, onSolved }: { state: TeamState; mine: Set<number>
           })}
         </ul>
       </div>
-      {progress.complete && <Finish puzzleId={p.id} seconds={seconds} revealed={progress.revealed.size} solves={state.solves} onSaved={onSolved} />}
+      {progress.complete && (
+        <Finish
+          puzzleId={p.id}
+          seconds={seconds}
+          revealed={progress.revealed.size}
+          solves={state.solves}
+          onSaved={onSolved}
+          share={[
+            `Yesterword · ${state.team.name}`,
+            `Solved in ${fmt(seconds)}${progress.revealed.size ? `, ${progress.revealed.size} of ${p.words.length} revealed` : ", nothing revealed"}`,
+            `Clues by ${p.setterLabel} via Netlify AI Gateway`,
+            state.team.slug === "demo" ? location.origin : `${location.origin}/t/${state.team.slug}`,
+          ].join("\n")}
+        />
+      )}
       {!progress.complete && state.solves.length > 0 && <Board solves={state.solves} />}
     </section>
   );
@@ -385,7 +399,17 @@ function Marked({ text, words }: { text: string; words: string[] }) {
   );
 }
 
-function Finish({ puzzleId, seconds, revealed, solves, onSaved }: { puzzleId: number; seconds: number; revealed: number; solves: TeamState["solves"]; onSaved: () => void }) {
+function Finish({ puzzleId, seconds, revealed, solves, onSaved, share }: { puzzleId: number; seconds: number; revealed: number; solves: TeamState["solves"]; onSaved: () => void; share: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(share);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setErr("Your browser didn't allow copying. Select the text below instead.");
+    }
+  }
   const savedKey = `saved:${puzzleId}`;
   const [saved, setSaved] = useState(() => !!localStorage.getItem(savedKey));
   const [name, setName] = useState(() => localStorage.getItem("name") ?? "");
@@ -411,6 +435,7 @@ function Finish({ puzzleId, seconds, revealed, solves, onSaved }: { puzzleId: nu
       {!saved ? (
         <div className="finish-form">
           <input placeholder="Your name" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
+          <span className="muted rate-label">Rate the clues</span>
           <span className="stars" aria-label="Rate the setter">
             {[1, 2, 3, 4, 5].map((n) => (
               <button key={n} type="button" className={stars && n <= stars ? "on" : ""} onClick={() => setStars(n)} aria-label={`${n} stars`}>
@@ -426,6 +451,10 @@ function Finish({ puzzleId, seconds, revealed, solves, onSaved }: { puzzleId: nu
       ) : (
         <p className="muted">Your time is on the board.</p>
       )}
+      <div className="share" data-testid="share">
+        <button type="button" className="ghost-btn" onClick={copy}>{copied ? "Copied" : "Copy result for your team chat"}</button>
+        <pre className="share-text">{share}</pre>
+      </div>
       <Board solves={solves} />
     </div>
   );

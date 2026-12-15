@@ -303,3 +303,8 @@ input::placeholder { color: var(--ink-3); }
 @keyframes fill { 0%, 100% { background: var(--sheet); } 40% { background: var(--cell-active); } }
 .line mark { background: var(--mark); color: var(--on-mark); padding: 0 2px; border-radius: 3px; animation: ink var(--dur-signature) var(--ease-move) both; animation-delay: calc(var(--dur-signature) * 0.6); }
 @keyframes ink { from { background: transparent; } }
+
+/* copy-result line in the finish box */
+.share { margin-top: 12px; display: grid; gap: 8px; justify-items: start; }
+.share-text { margin: 0; font: inherit; font-size: 13px; line-height: 1.5; white-space: pre-wrap; color: inherit; opacity: 0.75; }
+.rate-label { font-size: 13px; }

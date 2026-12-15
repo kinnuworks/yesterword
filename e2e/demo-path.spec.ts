@@ -41,5 +41,7 @@ test("finishing the puzzle shows the time and the rate-the-setter form", async (
   const finish = page.getByTestId("finish");
   await expect(finish).toContainText(/Solved in \d+:\d\d/);
   await expect(finish.getByRole("button", { name: "Post my time" })).toBeVisible();
+  await expect(page.getByTestId("share")).toContainText(/Solved in \d+:\d\d, \d+ of \d+ revealed/);
+  await expect(page.getByTestId("share")).toContainText("via Netlify AI Gateway");
   await expect(page.getByTestId("unfold")).toContainText(`${state.puzzle.words.length} of ${state.puzzle.words.length} solved`);
 });
