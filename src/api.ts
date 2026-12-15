@@ -33,6 +33,7 @@ export type TeamState = {
   fresh: LineData[];
   solves: { name: string; seconds: number; revealed: number; stars: number | null; created_at: string; streak: number }[];
   nextSetter: { key: string; model: string; label: string; provider: string };
+  setters: { key: string; label: string; provider: string }[];
   puzzlesLeftToday: number;
 };
 

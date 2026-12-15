@@ -147,6 +147,7 @@ export async function teamState(slug: string) {
     fresh,
     solves: solves.map((x) => ({ ...x, streak: streaks.get(x.name) ?? 1 })),
     nextSetter: { key: nextSetter(puzzle?.setter), ...SETTERS[nextSetter(puzzle?.setter)] },
+    setters: ORDER.map((key) => ({ key, label: SETTERS[key].label, provider: SETTERS[key].provider })),
     puzzlesLeftToday: Math.max(0, TEAM_DAILY_CAP - today),
   };
 }
@@ -162,7 +163,7 @@ export async function newPuzzle(slug: string, opts: PuzzleOpts) {
 
   const [last] = await sql`SELECT setter, created_at FROM puzzles WHERE team_id = ${team.id} ORDER BY created_at DESC LIMIT 1`;
   // a demo team's puzzle is the same for everyone and changes at most once a day
-  if (team.is_demo && last && Date.now() - new Date(last.created_at).getTime() < 20 * 3600 * 1000)
+  if (team.is_demo && !isTest && last && Date.now() - new Date(last.created_at).getTime() < 20 * 3600 * 1000)
     throw new HttpError(403, "The demo puzzle is the same for everyone today. Use the form on the demo page to get your own copy with your line in it.");
   let lines = (await sql`SELECT id, author, body FROM lines WHERE team_id = ${team.id} AND created_at > ${last ? last.created_at : new Date(0)} ORDER BY created_at DESC LIMIT 14`) as Line[];
   if (lines.length < 6) {

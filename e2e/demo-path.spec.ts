@@ -78,3 +78,12 @@ test("retyping over wrong letters overwrites cell by cell; backspace on an empty
   for (let i = 0; i < 3; i++) await page.keyboard.press("Backspace");
   for (let i = 0; i < 3; i++) await expect(cell(i)).not.toContainText(/[A-Z]/);
 });
+
+test("the first screen names all three AI setters and who sets next", async ({ page }) => {
+  await page.goto("/");
+  const r = page.getByTestId("rotation");
+  await expect(r).toContainText("Claude Haiku 5.5");
+  await expect(r).toContainText("GPT-6.1 Sol");
+  await expect(r).toContainText("Gemini 3.8 Flash");
+  await expect(r).toContainText(/Next up: \S/);
+});

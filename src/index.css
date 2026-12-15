@@ -332,3 +332,6 @@ input::placeholder { color: var(--ink-3); }
   .top-in { padding-inline: 10px; }
   .cell-letter { margin-left: auto; margin-right: 3px; }
 }
+.rotation { margin: 4px 0 0; padding: 0 20px; font-family: var(--font-ui); font-size: 14px; line-height: 1.45; color: var(--ink-3); }
+.rotation .is-now { color: var(--ink); font-weight: 600; }
+@media (max-width: 760px) { .rotation { padding: 0 12px; font-size: 13px; } }

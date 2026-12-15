@@ -342,6 +342,17 @@ function Puzzle({ state, mine, onSolved }: { state: TeamState; mine: Set<number>
           {new Set(p.words.map((w) => w.lineId)).size} updates</span>
         </span>
       </div>
+      <p className="rotation" data-testid="rotation">
+        Three AI setters from three providers take turns through the one gateway:{" "}
+        {state.setters.map((x, i) => (
+          <span key={x.key}>
+            {i > 0 && " · "}
+            <span className={x.key === p.setter ? "is-now" : ""}>{x.label}</span>
+          </span>
+        ))}
+        . Next up: {state.nextSetter.label}.{" "}
+        <a href="/setters">How each one scores</a>
+      </p>
       {mineInPuzzle.length > 0 && (
         <p className="mine-note">
           Your update made it in: {mineInPuzzle.map((w) => `${w.number} ${w.dir}`).join(", ")} (highlighted).
