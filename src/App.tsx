@@ -17,6 +17,52 @@ function useRoute() {
   return { path, go };
 }
 
+// a 3x3 crossword corner: the logo, drawn in the page's own colours
+function BrandMark() {
+  return (
+    <svg className="brand-mark" viewBox="0 0 30 30" aria-hidden="true">
+      <rect x="1" y="1" width="28" height="28" rx="3" className="bm-frame" />
+      <rect x="10.33" y="10.33" width="9.33" height="9.33" className="bm-block" />
+      <rect x="19.66" y="19.66" width="9.33" height="9.33" className="bm-block" />
+      <path d="M10.33 1v28M19.66 1v28M1 10.33h28M1 19.66h28" className="bm-line" />
+    </svg>
+  );
+}
+
+// the masthead's decoration, per direction: A a big serif wordmark, B cut-paper letter tiles, C margin doodles
+function HeroArt({ names }: { names: string[] }) {
+  const tiles = "YESTERWORD".split("");
+  return (
+    <div className="hero-art" aria-hidden="true">
+      <div className="art-wordmark">Yesterword</div>
+      <div className="art-tiles">
+        {tiles.map((ch, i) => (
+          <span key={i} className={`tile t${i}`}>
+            {ch}
+          </span>
+        ))}
+      </div>
+      <div className="art-doodles">
+        {names.slice(0, 4).map((n, i) => (
+          <span key={n} className={`tagname n${i + 1}`}>
+            {n}
+          </span>
+        ))}
+        <svg className="squiggles" viewBox="0 0 1200 420" preserveAspectRatio="none">
+          <path d="M120 80c12-14 24 14 36 0s24 14 36 0" />
+          <path d="M1010 120l22 30 22-30" />
+          <circle cx="260" cy="300" r="7" />
+          <circle cx="980" cy="330" r="6" />
+          <path d="M1080 260c20 8 30 26 22 44" />
+          <path d="M80 250l40 6" />
+          <rect x="900" y="40" width="22" height="14" transform="rotate(-18 911 47)" />
+          <path d="M300 60c8 10 22 12 30 2" />
+        </svg>
+      </div>
+    </div>
+  );
+}
+
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 export default function App() {
@@ -29,29 +75,42 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <a
-          className="brand"
-          href="/"
-          onClick={(e) => {
-            e.preventDefault();
-            go("/");
-          }}
-        >
-          Yesterword
-        </a>
-        <span className="tag">Yesterday's work, as a crossword.</span>
-        <nav>
-          <a href="/setters" onClick={(e) => (e.preventDefault(), go("/setters"))}>
-            Which AI sets the fairest clues?
+        <div className="top-in">
+          <a
+            className="brand"
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              go("/");
+            }}
+          >
+            <BrandMark />
+            <span className="brand-name">Yesterword</span>
           </a>
-          <a href="/new" onClick={(e) => (e.preventDefault(), go("/new"))}>
-            Start your team
-          </a>
-        </nav>
+          <nav className="nav">
+            <a href="/" className={path === "/" || path.startsWith("/t/") ? "is-on" : ""} onClick={(e) => (e.preventDefault(), go("/"))}>
+              Today's puzzle
+            </a>
+            <a href="/setters" className={path === "/setters" ? "is-on" : ""} onClick={(e) => (e.preventDefault(), go("/setters"))}>
+              <span className="long">Which AI sets the fairest clues?</span>
+              <span className="short">Setters</span>
+            </a>
+            <a href="/new" className="nav-cta" onClick={(e) => (e.preventDefault(), go("/new"))}>
+              Start your team
+            </a>
+          </nav>
+        </div>
       </header>
       {page}
       <footer className="foot">
-        Clues are written by AI models through Netlify AI Gateway. Teams, updates, puzzles and solves are stored in Netlify Database. Yesterword keeps the names and lines you type and your solve times; no accounts, cookies or analytics.
+        <div className="foot-in">
+          <span className="foot-brand">
+            <BrandMark /> Yesterword
+          </span>
+          <p>
+            Clues are written by AI models through Netlify AI Gateway. Teams, updates, puzzles and solves are stored in Netlify Database. Yesterword keeps the names and lines you type, your solve times and a hashed IP for rate limits; no accounts, cookies or analytics.
+          </p>
+        </div>
       </footer>
     </div>
   );
@@ -96,39 +155,73 @@ function Team({ slug, go }: { slug: string; go: (p: string) => void }) {
 
   // ?state=loading|error|setting|nopuzzle shows that state on purpose, for design review
   const forced = new URLSearchParams(location.search).get("state");
-  if (forced === "loading" || (!state && !error)) return <main className="page"><p className="muted">Opening the paper…</p></main>;
-  if (forced === "error" || (error && !state)) return <main className="page"><p className="error">{error ?? "This team link doesn't exist. Check the link, or start a team."}</p></main>;
+  if (forced === "loading" || (!state && !error))
+    return (
+      <main className="page state-page">
+        <div className="state-card is-loading" role="status">
+          <span className="state-grid" aria-hidden="true">
+            {Array.from({ length: 9 }, (_, i) => (
+              <i key={i} />
+            ))}
+          </span>
+          <p>Opening the paper…</p>
+        </div>
+      </main>
+    );
+  if (forced === "error" || (error && !state))
+    return (
+      <main className="page state-page">
+        <div className="state-card" role="alert">
+          <p className="error">{error ?? "This team link doesn't exist. Check the link, or start a team."}</p>
+          <p>
+            <a href="/new" onClick={(e) => (e.preventDefault(), go("/new"))}>
+              Start a team
+            </a>{" "}
+            or{" "}
+            <a href="/" onClick={(e) => (e.preventDefault(), go("/"))}>
+              play the sample puzzle
+            </a>
+            .
+          </p>
+        </div>
+      </main>
+    );
   if (!state) return null;
 
   const shareUrl = `${location.origin}/t/${state.team.slug}`;
   return (
-    <main className="page">
-      <section className="masthead">
-        <h1>{state.team.name}</h1>
+    <main className={`page team${state.team.is_demo ? " is-demo" : ""}`}>
+      <section className="hero">
+        <HeroArt names={[...new Set(state.lines.map((l) => l.author))]} />
+        <div className="hero-copy">
+          <h1>
+            {state.team.is_demo ? (
+              <>
+                Yesterday's work, as a <span className="hl">crossword</span>.
+              </>
+            ) : (
+              state.team.name
+            )}
+          </h1>
+          <p className="hero-why">
+            {state.team.is_demo
+              ? "Clues are written by AI models through Netlify AI Gateway; teams, updates, puzzles and solves live in Netlify Database."
+              : "Yesterday's work, as a crossword. Clues are written by AI models through Netlify AI Gateway."}
+          </p>
+        </div>
         {state.team.is_demo && (
           <div className="papers" role="tablist">
             <a role="tab" aria-selected={slug === "demo"} className={slug === "demo" ? "on" : ""} href="/" onClick={(e) => (e.preventDefault(), go("/"))}>
-              Northwind, a sample team
+              Northwind<span className="long">, a sample team</span>
             </a>
             <a role="tab" aria-selected={slug === "netlify-week"} className={slug === "netlify-week" ? "on" : ""} href="/t/netlify-week" onClick={(e) => (e.preventDefault(), go("/t/netlify-week"))}>
-              Netlify's week (unofficial, from the public changelog)
+              Netlify's week<span className="long"> (unofficial, from the public changelog)</span>
             </a>
           </div>
         )}
-        {state.team.is_demo ? (
-          <p className="demo-note">
-            {slug === "netlify-week"
-              ? "Seven of Netlify's changelog entries from 8 to 14 December, paraphrased as one-line team updates (not written by Netlify). Solve it to see what shipped."
-              : "A sample team's updates, set as a crossword by an AI model. Play it, or put your own line in a fresh puzzle."}{" "}
-            <a href="#addline" className="jump">Add your line ↓</a>
-          </p>
-        ) : (
-          <p className="demo-note">
-            Share this link with your team: <code>{shareUrl}</code>
-          </p>
-        )}
       </section>
 
+      <div className="desk">
       {(setting || forced === "setting") && <SetterAtWork label={state.nextSetter.label} provider={state.nextSetter.provider} />}
 
       {!setting && forced !== "setting" && forced !== "nopuzzle" && state.puzzle && (
@@ -142,6 +235,20 @@ function Team({ slug, go }: { slug: string; go: (p: string) => void }) {
       )}
 
       {error && <p className="error">{error}</p>}
+      </div>
+
+      {state.team.is_demo ? (
+        <p className="demo-note">
+          {slug === "netlify-week"
+            ? "Seven of Netlify's changelog entries from 8 to 14 December, paraphrased as one-line team updates (not written by Netlify). Solve it to see what shipped."
+            : "A sample team's updates, set as a crossword by an AI model. Play it, or put your own line in a fresh puzzle."}{" "}
+          <a href="#addline" className="jump">Add your line ↓</a>
+        </p>
+      ) : (
+        <p className="demo-note">
+          Share this link with your team: <code>{shareUrl}</code>
+        </p>
+      )}
 
       <AddLine
         state={state}
@@ -233,13 +340,24 @@ function Puzzle({ state, mine, onSolved }: { state: TeamState; mine: Set<number>
 
   return (
     <section className="puzzle" data-testid="puzzle">
-      <div className="byline">
-        <span>
-          Set by <strong>{p.setterLabel}</strong> ({p.provider}) via Netlify AI Gateway · {p.words.length} answers from{" "}
-          {new Set(p.words.map((w) => w.lineId)).size} updates
+      <div className="win-bar">
+        <span className="win-dots" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span className="win-title">
+          {state.team.name}
+          <span className="win-date"> · {new Date(p.created_at).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</span>
         </span>
         <span className="timer" data-testid="timer">
           {fmt(seconds)}
+        </span>
+      </div>
+      <div className="byline">
+        <span>
+          Set by <strong>{p.setterLabel}</strong> ({p.provider}) via Netlify AI Gateway<span className="byline-count"> · {p.words.length} answers from{" "}
+          {new Set(p.words.map((w) => w.lineId)).size} updates</span>
         </span>
       </div>
       {mineInPuzzle.length > 0 && (
@@ -268,7 +386,7 @@ function Puzzle({ state, mine, onSolved }: { state: TeamState; mine: Set<number>
             if (!l) return null;
             return (
               <li key={w.lineId} className="line">
-                <strong>{l.author}</strong> {l.body}
+                <strong>{l.author}</strong> <Marked text={l.body} words={unfolded.filter((u) => u.lineId === w.lineId).map((u) => u.answer)} />
               </li>
             );
           })}
@@ -277,6 +395,18 @@ function Puzzle({ state, mine, onSolved }: { state: TeamState; mine: Set<number>
       {progress.complete && <Finish puzzleId={p.id} seconds={seconds} revealed={progress.revealed.size} solves={state.solves} onSaved={onSolved} />}
       {!progress.complete && state.solves.length > 0 && <Board solves={state.solves} />}
     </section>
+  );
+}
+
+// the update with each solved answer marked where it came from
+function Marked({ text, words }: { text: string; words: string[] }) {
+  const esc = words.filter(Boolean).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!esc.length) return <>{text}</>;
+  const parts = text.split(new RegExp(`(${esc.join("|")})`, "gi"));
+  return (
+    <>
+      {parts.map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))}
+    </>
   );
 }
 
@@ -316,7 +446,7 @@ function Finish({ puzzleId, seconds, revealed, solves, onSaved }: { puzzleId: nu
           <button type="button" className="primary" onClick={save}>
             Post my time
           </button>
-          {err && <p className="error">{err}</p>}
+          {err && <p className={/already posted/i.test(err) ? "muted" : "error"}>{err}</p>}
         </div>
       ) : (
         <p className="muted">Your time is on the board.</p>
@@ -475,7 +605,7 @@ function Setters() {
     api.report().then(setData, (e) => setErr(e.message));
   }, []);
   return (
-    <main className="page">
+    <main className="page setters">
       <h1>Which AI sets the fairest clues?</h1>
       <p className="muted">
         The "setter" is the AI model that picks the answers and writes the clues. Three models from three providers take turns, all called through Netlify AI Gateway with no API keys in this app, so no team depends on one provider and you can see which one your team rates highest. If a setter errors or can't fit five answers, the next one steps in. Each proposed answer is checked automatically before it can go in the grid; these numbers come straight from Netlify Database. Puzzles set by visitors and our own test puzzles are counted in separate tables.
@@ -503,6 +633,7 @@ function Setters() {
 
 function ReportTable({ rows, testid }: { rows: SetterStats[]; testid: string }) {
   return (
+      <div className="table-wrap">
         <table className="report" data-testid={testid}>
           <thead>
             <tr>
@@ -537,5 +668,6 @@ function ReportTable({ rows, testid }: { rows: SetterStats[]; testid: string }) 
             })}
           </tbody>
         </table>
+      </div>
   );
 }
