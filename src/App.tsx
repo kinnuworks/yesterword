@@ -94,8 +94,11 @@ function Team({ slug, go }: { slug: string; go: (p: string) => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
-  if (error && !state) return <main className="page"><p className="error">{error}</p></main>;
-  if (!state) return <main className="page"><p className="muted">Opening the paper…</p></main>;
+  // ?state=loading|error|setting|nopuzzle shows that state on purpose, for design review
+  const forced = new URLSearchParams(location.search).get("state");
+  if (forced === "loading" || (!state && !error)) return <main className="page"><p className="muted">Opening the paper…</p></main>;
+  if (forced === "error" || (error && !state)) return <main className="page"><p className="error">{error ?? "This team link doesn't exist. Check the link, or start a team."}</p></main>;
+  if (!state) return null;
 
   const shareUrl = `${location.origin}/t/${state.team.slug}`;
   return (
@@ -126,13 +129,13 @@ function Team({ slug, go }: { slug: string; go: (p: string) => void }) {
         )}
       </section>
 
-      {setting && <SetterAtWork label={state.nextSetter.label} provider={state.nextSetter.provider} />}
+      {(setting || forced === "setting") && <SetterAtWork label={state.nextSetter.label} provider={state.nextSetter.provider} />}
 
-      {!setting && state.puzzle && (
+      {!setting && forced !== "setting" && forced !== "nopuzzle" && state.puzzle && (
         <Puzzle key={state.puzzle.id} state={state} mine={mine} onSolved={load} />
       )}
 
-      {!setting && !state.puzzle && (
+      {!setting && (!state.puzzle || forced === "nopuzzle") && (
         <p className="muted">
           No puzzle yet. The setter needs at least three updates; this team has {state.fresh.length}.
         </p>
