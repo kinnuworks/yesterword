@@ -67,8 +67,8 @@ export default function App() {
               Today's puzzle
             </a>
             <a href="/setters" className={path === "/setters" ? "is-on" : ""} onClick={(e) => (e.preventDefault(), go("/setters"))}>
-              <span className="long">Which AI sets the fairest clues?</span>
-              <span className="short">Setters</span>
+              <span className="long">AI setter report card</span>
+              <span className="short">AI report card</span>
             </a>
             <a href="/new" className="nav-cta" onClick={(e) => (e.preventDefault(), go("/new"))}>
               Start your team
@@ -180,7 +180,7 @@ function Team({ slug, go }: { slug: string; go: (p: string) => void }) {
           </h1>
           <p className="hero-why">
             {state.team.is_demo
-              ? "Clues are written by AI models through Netlify AI Gateway; teams, updates, puzzles and solves live in Netlify Database."
+              ? "Each teammate posts one line about their day. An AI model turns the lines into a crossword through Netlify AI Gateway, a fresh one each morning there are new lines, and Netlify Database keeps the team's lines, puzzles and times."
               : "Yesterday's work, as a crossword. Clues are written by AI models through Netlify AI Gateway."}
           </p>
         </div>
@@ -190,7 +190,7 @@ function Team({ slug, go }: { slug: string; go: (p: string) => void }) {
               Northwind<span className="long">, a sample team</span>
             </a>
             <a role="tab" aria-selected={slug === "netlify-week"} className={slug === "netlify-week" ? "on" : ""} href="/t/netlify-week" onClick={(e) => (e.preventDefault(), go("/t/netlify-week"))}>
-              Netlify's week<span className="long"> (unofficial, from the public changelog)</span>
+              Netlify's week (unofficial)<span className="long">, from the public changelog</span>
             </a>
           </div>
         )}
@@ -581,7 +581,7 @@ function Setters() {
   }, []);
   return (
     <main className="page setters">
-      <h1>Which AI sets the fairest clues?</h1>
+      <h1>AI setter report card</h1>
       <p className="muted">
         The "setter" is the AI model that picks the answers and writes the clues. Three models from three providers take turns, all called through Netlify AI Gateway with no API keys in this app, so no team depends on one provider and you can see which one your team rates highest. If a setter errors or can't fit five answers, the next one steps in. Each proposed answer is checked automatically before it can go in the grid; these numbers come straight from Netlify Database. Puzzles set by visitors and our own test puzzles are counted in separate tables.
       </p>
