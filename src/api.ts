@@ -31,7 +31,7 @@ export type TeamState = {
   puzzle: PuzzleData | null;
   lines: LineData[];
   fresh: LineData[];
-  solves: { name: string; seconds: number; revealed: number; stars: number | null; created_at: string }[];
+  solves: { name: string; seconds: number; revealed: number; stars: number | null; created_at: string; streak: number }[];
   nextSetter: { key: string; model: string; label: string; provider: string };
   puzzlesLeftToday: number;
 };
@@ -72,5 +72,5 @@ export const api = {
   newPuzzle: (slug: string) => call<TeamState>(`/api/teams/${slug}/puzzles`, { method: "POST" }),
   solve: (id: number, s: { name: string; seconds: number; revealed: number; stars: number | null }) =>
     call<{ ok: true }>(`/api/puzzles/${id}/solves`, { method: "POST", body: JSON.stringify(s) }),
-  report: () => call<{ setters: SetterStats[]; tests: SetterStats[] }>(`/api/report`),
+  report: () => call<{ setters: SetterStats[]; tests: SetterStats[]; query: { sql: string; ms: number } }>(`/api/report`),
 };

@@ -124,6 +124,20 @@ export async function teamState(slug: string) {
     ? await sql`SELECT name, seconds, revealed, stars, created_at FROM solves WHERE puzzle_id = ${puzzle.id} ORDER BY revealed ASC, seconds ASC LIMIT 20`
     : [];
   const [{ count: today }] = await sql`SELECT count(*)::int AS count FROM puzzles WHERE team_id = ${team.id} AND created_at > now() - interval '1 day'`;
+  // A streak is the run of consecutive days (UTC) on which a name posted a time in this team, still alive if it reaches yesterday.
+  const streakRows = solves.length
+    ? await sql`
+      WITH d AS (
+        SELECT DISTINCT s.name, (s.created_at AT TIME ZONE 'UTC')::date AS day
+        FROM solves s JOIN puzzles p ON p.id = s.puzzle_id
+        WHERE p.team_id = ${team.id} AND s.name = ANY(${solves.map((x) => x.name)})
+      ), g AS (
+        SELECT name, day, day - (row_number() OVER (PARTITION BY name ORDER BY day))::int AS grp FROM d
+      )
+      SELECT name, count(*)::int AS streak FROM g GROUP BY name, grp
+      HAVING max(day) >= (now() AT TIME ZONE 'UTC')::date - 1`
+    : [];
+  const streaks = new Map(streakRows.map((r) => [r.name as string, r.streak as number]));
   return {
     team,
     puzzle: puzzle
@@ -131,7 +145,7 @@ export async function teamState(slug: string) {
       : null,
     lines,
     fresh,
-    solves,
+    solves: solves.map((x) => ({ ...x, streak: streaks.get(x.name) ?? 1 })),
     nextSetter: { key: nextSetter(puzzle?.setter), ...SETTERS[nextSetter(puzzle?.setter)] },
     puzzlesLeftToday: Math.max(0, TEAM_DAILY_CAP - today),
   };
@@ -220,6 +234,20 @@ export async function addLine(slug: string, rawAuthor: unknown, rawBody: unknown
   const [line] = await sql`INSERT INTO lines (team_id, author, body) VALUES (${team.id}, ${author}, ${text}) RETURNING id`;
   return line.id as number;
 }
+
+// The report card's main query, shown on the page as it runs ($1 is true for our own test puzzles).
+export const REPORT_SQL = `SELECT p.setter,
+  count(DISTINCT p.id) AS puzzles,
+  sum(p.proposed) AS proposed,
+  sum(p.passed) AS passed,
+  percentile_cont(0.5) WITHIN GROUP (ORDER BY p.latency_ms) AS median_ms,
+  (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY s.seconds)
+     FROM solves s JOIN puzzles q ON q.id = s.puzzle_id
+     WHERE q.setter = p.setter AND s.revealed = 0 AND q.is_test = $1) AS median_solve_s,
+  (SELECT round(avg(s.stars), 1)
+     FROM solves s JOIN puzzles q ON q.id = s.puzzle_id
+     WHERE q.setter = p.setter AND s.stars IS NOT NULL AND q.is_test = $1) AS stars
+FROM puzzles p WHERE p.is_test = $1 GROUP BY p.setter;`;
 
 async function report(test: boolean) {
   const { sql } = db();
@@ -323,7 +351,12 @@ export default async (req: Request, ctx: Context) => {
       return json({ ok: true }, 201);
     }
     // GET /api/report
-    if (req.method === "GET" && parts[0] === "report") return json({ setters: await report(false), tests: await report(true) });
+    if (req.method === "GET" && parts[0] === "report") {
+      const t0 = performance.now();
+      const setters = await report(false);
+      const ms = Math.round(performance.now() - t0);
+      return json({ setters, tests: await report(true), query: { sql: REPORT_SQL, ms } });
+    }
     throw new HttpError(404, "Not found.");
   } catch (e) {
     if (e instanceof HttpError) return json({ error: e.message }, e.status);

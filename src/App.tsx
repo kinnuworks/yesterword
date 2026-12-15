@@ -472,6 +472,7 @@ function Board({ solves }: { solves: TeamState["solves"] }) {
             <span>
               {fmt(s.seconds)}
               {s.revealed ? ` · ${s.revealed} revealed` : ""}
+              {` · ${s.streak}-day streak`}
             </span>
           </li>
         ))}
@@ -603,7 +604,7 @@ const checkNames: Record<string, string> = {
 };
 
 function Setters() {
-  const [data, setData] = useState<{ setters: SetterStats[]; tests: SetterStats[] } | null>(null);
+  const [data, setData] = useState<Awaited<ReturnType<typeof api.report>> | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     api.report().then(setData, (e) => setErr(e.message));
@@ -629,6 +630,10 @@ function Setters() {
             Puzzles we set while building and break-testing the app, including one team whose updates try to hijack the setter. Counted separately, never as use.
           </p>
           <ReportTable rows={data.tests} testid="report-tests" />
+          <details className="query" data-testid="report-query">
+            <summary>Show the query (Netlify Database answered it in {data.query.ms} ms)</summary>
+            <pre>{data.query.sql}</pre>
+          </details>
         </>
       )}
     </main>

@@ -308,3 +308,6 @@ input::placeholder { color: var(--ink-3); }
 .share { margin-top: 12px; display: grid; gap: 8px; justify-items: start; }
 .share-text { margin: 0; font: inherit; font-size: 13px; line-height: 1.5; white-space: pre-wrap; color: inherit; opacity: 0.75; }
 .rate-label { font-size: 13px; }
+.query { margin-top: 24px; }
+.query summary { cursor: pointer; font-size: 15px; }
+.query pre { margin: 12px 0 0; padding: 16px; border-radius: 12px; background: var(--sheet-2, #f4f1ea); font-size: 13px; line-height: 1.5; overflow-x: auto; white-space: pre; }

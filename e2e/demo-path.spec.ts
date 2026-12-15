@@ -45,3 +45,16 @@ test("finishing the puzzle shows the time and the rate-the-setter form", async (
   await expect(page.getByTestId("share")).toContainText("via Netlify AI Gateway");
   await expect(page.getByTestId("unfold")).toContainText(`${state.puzzle.words.length} of ${state.puzzle.words.length} solved`);
 });
+
+test("report card shows the query Netlify Database ran, with its time", async ({ page }) => {
+  await page.goto("/setters");
+  const q = page.getByTestId("report-query");
+  await expect(q).toContainText(/answered it in \d+ ms/);
+  await q.locator("summary").click();
+  await expect(q.locator("pre")).toContainText("FROM puzzles p WHERE p.is_test = $1 GROUP BY p.setter");
+});
+
+test("every time on a team board carries a streak", async ({ request }) => {
+  const st = await (await request.get("/api/teams/demo")).json();
+  for (const s of st.solves) expect(Number.isInteger(s.streak) && s.streak >= 1).toBe(true);
+});
