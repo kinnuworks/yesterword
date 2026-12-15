@@ -117,7 +117,7 @@ async function teamState(slug: string) {
   };
 }
 
-export async function newPuzzle(slug: string, isTest: boolean) {
+export async function newPuzzle(slug: string, isTest: boolean, force?: string | null) {
   const { sql } = db();
   const team = await getTeam(slug);
   const [{ count: teamToday }] = await sql`SELECT count(*)::int AS count FROM puzzles WHERE team_id = ${team.id} AND created_at > now() - interval '1 day'`;
@@ -134,7 +134,8 @@ export async function newPuzzle(slug: string, isTest: boolean) {
   }
   if (lines.length < 3) throw new HttpError(400, "The setter needs at least three updates. Add a line, or share the team link.");
 
-  const first = nextSetter(last?.setter);
+  // test puzzles may name their setter (?test=1&setter=claude), so each model can be checked directly
+  const first = isTest && force && force in SETTERS ? (force as SetterKey) : nextSetter(last?.setter);
   const tried: string[] = [];
   let result = null;
   for (const key of [first, nextSetter(first)]) {
@@ -245,7 +246,7 @@ export default async (req: Request, _ctx: Context) => {
     }
     // POST /api/teams/:slug/puzzles
     if (req.method === "POST" && parts[0] === "teams" && parts[2] === "puzzles") {
-      return json(await newPuzzle(parts[1], url.searchParams.get("test") === "1"), 201);
+      return json(await newPuzzle(parts[1], url.searchParams.get("test") === "1", url.searchParams.get("setter")), 201);
     }
     // POST /api/puzzles/:id/solves {name, seconds, revealed, stars}
     if (req.method === "POST" && parts[0] === "puzzles" && parts[2] === "solves") {

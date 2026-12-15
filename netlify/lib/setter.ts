@@ -48,12 +48,14 @@ async function callSetter(key: SetterKey, lines: Line[]): Promise<string> {
       tools: [
         {
           name: "set_puzzle",
-          description: "Return the crossword entries chosen from the numbered updates.",
+          description: "Return 9 to 12 crossword entries chosen from the numbered updates. Use every usable update, some twice.",
           input_schema: {
             type: "object",
             properties: {
               entries: {
                 type: "array",
+                minItems: 8,
+                maxItems: 12,
                 items: {
                   type: "object",
                   properties: {
